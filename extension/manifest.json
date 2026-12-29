@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Night Camp Quest Helper",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "ช่วยกดบทสนทนา รับ/ส่งเควส เดินเควส และลงแต้มใน Night Camp โดยใช้ AUTO ของเกม",
   "minimum_chrome_version": "111",
   "permissions": [
@@ -23,6 +23,7 @@
       ],
       "js": [
         "helper.js",
+        "kite.js",
         "page.js"
       ],
       "world": "MAIN",

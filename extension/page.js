@@ -16,6 +16,7 @@
     if (Array.isArray(c.skillOrder)) cfg.skillOrder = c.skillOrder
       .filter(s => Array.isArray(s) && /^[A-Za-z0-9_]+$/.test(s[0]) && Number.isInteger(s[1]) && s[1] > 0 && s[1] <= 20);
     for (const k of ['autoPoints', 'autopilot', 'autoEquip', 'sellCommon']) if (typeof c[k] === 'boolean') cfg[k] = c[k];
+    if (['off', 'danger', 'on'].includes(c.kite) && window.__ncKite) window.__ncKite.config.mode = c.kite;
     cfg.sellMaxPrice = int(c.sellMaxPrice, 0, 200, cfg.sellMaxPrice);
     cfg.mapMargin = int(c.mapMargin, 0, 20, cfg.mapMargin);
     cfg.minRedPotions = int(c.minRedPotions, 0, 999, cfg.minRedPotions);
@@ -29,6 +30,7 @@
     const s = h.status(), gate = h.logic.gateLevel(s.quest || "");
     return { loaded: true, running: s.running, auto: s.auto, red: s.red, quest: s.quest, deaths: s.deaths,
       mode: s.mode, map: s.mapName, level: s.level, version: h.version,
+      kite: window.__ncKite && { mode: window.__ncKite.config.mode, ...window.__ncKite.stats },
       gate, history: h.history.slice(-200) };
   }
 

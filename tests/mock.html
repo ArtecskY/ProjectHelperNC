@@ -13,7 +13,7 @@
     <div class="wks"><span id="q-time">กลางวันแล้ว · อีก 20 นาทีจะมืด</span> · <span id="q-step"></span></div></div>
   <button id="b-auto" class="ghost ay" data-a="autoT" title="ออโต้ฟาร์ม (Z)">AUTO</button>
   <button data-a="autoS" aria-label="ตั้งค่า AUTO">ตั้งค่า</button><button data-a="I" title="กระเป๋า (I)">กระเป๋า</button>
-  <div data-f="lvs"></div><div id="auto-win"></div><div id="bag-win"></div>
+  <div data-f="lvs"></div><div data-f="hpt">400 / 400</div><canvas data-f="map" width="272" height="272"></canvas><div id="auto-win"></div><div id="bag-win"></div>
   <div id="dialog"></div>
   <div id="windows"></div>
 </div>
@@ -119,6 +119,13 @@ document.addEventListener('click', e => {
   else return;
   drawAuto();
 }, true);
+// มอนหนึ่งตัวอยู่ชิดขวา เดินแล้วจุดเลื่อนสวนทางและ AUTO หลุด เหมือนเกมจริง
+Object.assign(G, { mob: null, keys: {}, walked: [] });
+addEventListener('keydown', e => { if (/^Key[WASD]$/.test(e.code)) { G.keys[e.code] = 1; if (G.auto) { G.auto = false; draw(); } } });
+addEventListener('keyup', e => { if (G.keys[e.code]) G.walked.push(e.code); delete G.keys[e.code]; });
+setInterval(() => { const x = $('canvas[data-f=map]').getContext('2d'); x.fillStyle = '#263'; x.fillRect(0, 0, 272, 272);
+  if (!G.mob) return; const k = G.keys; G.mob.x -= ((k.KeyD || 0) - (k.KeyA || 0)) * 3; G.mob.y -= ((k.KeyS || 0) - (k.KeyW || 0)) * 3;
+  x.fillStyle = '#f22'; x.fillRect(G.mob.x - 4, G.mob.y - 4, 8, 8); }, 50);
 setInterval(() => { $('[data-f=lvs]').textContent = `Lv ${G.lv} | Job Lv 46`; }, 200);
 $('[data-f=lvs]').textContent = 'Lv 29 | Job Lv 46';
 draw();

@@ -2,7 +2,7 @@
 const GAME = 'https://play.nightcamp.app/*';
 const STATS = ['str', 'agi', 'vit', 'int', 'dex', 'luk'];
 const DEFAULT = {
-  autopilot: true, autoEquip: true, sellCommon: true, sellMaxPrice: 100, mapMargin: 5,
+  autopilot: true, autoEquip: true, sellCommon: true, sellMaxPrice: 100, mapMargin: 5, kite: 'off',
   autoPoints: true, minRedPotions: 20, maxDeaths: 2, stuckMinutes: 10,
   statOrder: ['dex', 'agi', 'luk', 'vit'],
   skillOrder: [['ar_bowmastery', 10], ['gale', 10], ['ar_owl', 10], ['ar_concentrate', 5], ['shower', 10],
@@ -16,6 +16,7 @@ let config = DEFAULT, history = [];
 
 function show(c) {
   for (const k of FLAGS) $(k).checked = c[k];
+  $('kite').value = c.kite;
   $('stats').value = c.statOrder.join(', ');
   $('skills').value = c.skillOrder.map(s => s.join(':')).join(', ');
   for (const k of ['minRedPotions', 'maxDeaths', 'stuckMinutes', 'sellMaxPrice', 'mapMargin']) $(k).value = c[k];
@@ -36,7 +37,7 @@ function read() {
     if (!Number.isInteger(v) || v < lo || v > hi) throw new Error(`${name} ต้องเป็นจำนวนเต็ม ${lo}-${hi}`);
     return v;
   };
-  return { ...Object.fromEntries(FLAGS.map(k => [k, $(k).checked])), statOrder, skillOrder,
+  return { ...Object.fromEntries(FLAGS.map(k => [k, $(k).checked])), statOrder, skillOrder, kite: $('kite').value,
     sellMaxPrice: number('sellMaxPrice', 0, 200, 'ราคาขายสูงสุด'),
     mapMargin: number('mapMargin', 0, 20, 'เผื่อเลเวลแมพ'),
     minRedPotions: number('minRedPotions', 0, 999, 'ยาแดงขั้นต่ำ'),

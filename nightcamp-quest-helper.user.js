@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Night Camp Quest Helper
 // @namespace    nightcamp-quest-helper
-// @version      2.1.0
+// @version      2.2.0
 // @description  ช่วยกดบทสนทนา รับ/ส่งเควส เดินเควส และลงแต้ม โดยใช้ AUTO ของเกม
 // @match        https://play.nightcamp.app/*
 // @run-at       document-idle
@@ -400,7 +400,7 @@
   paint();
 
   window.__ncHelper = {
-    start, stop, config: CONFIG, history, version: '2.1.0',
+    start, stop, config: CONFIG, history, version: '2.2.0',
     resume() { if (!state.running && CONFIG.autopilot && saved().on) start(true); },
     status: () => ({ ...state, auto: autoOn(), red: redPotions(), quest: questText(), level: myLevel() }),
     logic: { parseMap, chooseMap, gateLevel },

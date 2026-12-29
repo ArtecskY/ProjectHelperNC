@@ -16,7 +16,7 @@ async function check() {
 async function inject() {
   for (const tab of await chrome.tabs.query({ url: GAME })) {
     try {
-      await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', files: ['helper.js', 'page.js'] });
+      await chrome.scripting.executeScript({ target: { tabId: tab.id }, world: 'MAIN', files: ['helper.js', 'kite.js', 'page.js'] });
       await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['bridge.js'] });
     } catch (e) { console.warn('[NC Helper]', e.message); }
   }

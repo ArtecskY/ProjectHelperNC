@@ -122,11 +122,19 @@ def main():
           const m = [p('a', 'ต้นลำธาร 80 Lv 20–28 เหมาะ EXP 81%'), p('b', 'ยอดน้ำตก 4 แมพ Lv 26–34'), p('c', 'ลับ Lv 26–34'), p('d', 'เหมืองมด 69 Lv 15–25 ดันเจี้ยน')];
           return [m[0].name, m[0].walk, m[1].walk, m[2].reachable, c(m, 40, '').id, c([m[2]], 40, '')]; }""")
         check("map parsing", M == ["ต้นลำธาร", 0, 4, False, "a", None], str(M))
+        # หลบมอน: ปิดอยู่ต้องไม่ก้าว เปิดแล้วต้องก้าวหนีไปทางซ้าย ปล่อยปุ่มครบ และเปิด AUTO กลับ
+        game.evaluate("Object.assign(G, { dead: false, gate: 50, auto: true, red: 100, mob: { x: 156, y: 136 } }); draw(); void window.__ncHelper.start()")
+        popup.wait_for_timeout(2500)
+        check("kite off by default", game.evaluate("window.__ncKite.stats.steps") == 0)
+        popup.select_option("#kite", "on"); popup.click("#save")
+        check("kite steps away", until("window.__ncKite.stats.steps >= 1 && G.walked.includes('KeyA') && !G.walked.includes('KeyD')", 30000), str(game.evaluate("[window.__ncKite.config.mode, G.walked, G.auto]")))
+        check("keys released, AUTO back on", until("!Object.keys(G.keys).length && G.auto", 3000))
+        popup.select_option("#kite", "off"); popup.click("#save"); game.evaluate("G.mob = null; window.__ncHelper.stop()")
         # อัปเดตเอง: เปลี่ยนไฟล์บนดิสก์ แล้วส่วนขยายต้องโหลดใหม่และทำต่อโดยหน้าเกมไม่รีเฟรช
         game.evaluate("window.__sameTab = true; void window.__ncHelper.start()")
         for name in ("manifest.json", "helper.js"):
             f = ext / name
-            f.write_text(f.read_text(encoding="utf-8").replace("2.1.0", "9.9.9"), encoding="utf-8")
+            f.write_text(f.read_text(encoding="utf-8").replace("2.2.0", "9.9.9"), encoding="utf-8")
         check("self-updates from disk", until("window.__ncHelper.version === '9.9.9'", 100000), str([w.url for w in ctx.service_workers]))
         check("resumes without page refresh", until("window.__sameTab && window.__ncHelper.status().running", 8000))
         check("no forbidden clicks", game.evaluate("G.bad") == 0, str(game.evaluate("G.bad")))
