@@ -2,18 +2,21 @@
 const GAME = 'https://play.nightcamp.app/*';
 const STATS = ['str', 'agi', 'vit', 'int', 'dex', 'luk'];
 const DEFAULT = {
+  autopilot: true, autoEquip: true, sellCommon: true, sellMaxPrice: 100, mapMargin: 5,
   autoPoints: true, minRedPotions: 20, maxDeaths: 2, stuckMinutes: 10,
   statOrder: ['dex', 'agi', 'luk', 'vit'],
-  skillOrder: [['ar_bowmastery', 10], ['gale', 10], ['ar_owl', 10], ['ar_concentrate', 5], ['shower', 10]],
+  skillOrder: [['ar_bowmastery', 10], ['gale', 10], ['ar_owl', 10], ['ar_concentrate', 5], ['shower', 10],
+    ['ar_doubleshot', 10], ['double', 10], ['starshot', 5]],
 };
+const FLAGS = ['autopilot', 'autoPoints', 'autoEquip', 'sellCommon'];
 const $ = id => document.getElementById(id);
 let config = DEFAULT, history = [];
 
 function show(c) {
-  $('autoPoints').checked = c.autoPoints;
+  for (const k of FLAGS) $(k).checked = c[k];
   $('stats').value = c.statOrder.join(', ');
   $('skills').value = c.skillOrder.map(s => s.join(':')).join(', ');
-  for (const k of ['minRedPotions', 'maxDeaths', 'stuckMinutes']) $(k).value = c[k];
+  for (const k of ['minRedPotions', 'maxDeaths', 'stuckMinutes', 'sellMaxPrice', 'mapMargin']) $(k).value = c[k];
 }
 
 // อ่านค่าจากฟอร์ม ถ้าผิดรูปแบบให้โยนข้อความบอกผู้ใช้
@@ -31,7 +34,9 @@ function read() {
     if (!Number.isInteger(v) || v < lo || v > hi) throw new Error(`${name} ต้องเป็นจำนวนเต็ม ${lo}-${hi}`);
     return v;
   };
-  return { autoPoints: $('autoPoints').checked, statOrder, skillOrder,
+  return { ...Object.fromEntries(FLAGS.map(k => [k, $(k).checked])), statOrder, skillOrder,
+    sellMaxPrice: number('sellMaxPrice', 0, 200, 'ราคาขายสูงสุด'),
+    mapMargin: number('mapMargin', 0, 20, 'เผื่อเลเวลแมพ'),
     minRedPotions: number('minRedPotions', 0, 999, 'ยาแดงขั้นต่ำ'),
     maxDeaths: number('maxDeaths', 1, 99, 'จำนวนครั้งที่ตายได้'),
     stuckMinutes: number('stuckMinutes', 1, 600, 'นาทีที่เควสค้าง') };
@@ -50,7 +55,8 @@ function paint(s) {
   else if (s.stale || !s.loaded) state = 'เจอแท็บเกมแต่สคริปต์ยังไม่โหลด กด F5 ที่แท็บเกมหนึ่งครั้ง';
   else {
     ready = true;
-    state = s.running ? 'กำลังทำเควส' : s.gate ? `เควสรอ Lv ${s.gate} ฟาร์มให้ถึงก่อน` : 'หยุดอยู่';
+    state = s.running ? (s.mode === 'farm' ? `กำลังฟาร์ม${s.map ? ` ${s.map}` : ''}` : 'กำลังทำเควส') : s.gate ? `เควสรอ Lv ${s.gate} ฟาร์มให้ถึงก่อน` : 'หยุดอยู่';
+    if (s.level) state += ` · Lv ${s.level}`;
     state += ` · AUTO ${s.auto ? 'เปิด' : 'ปิด'} · ยาแดง ${Number.isNaN(s.red) || s.red == null ? '?' : s.red}`;
     history = s.history || [];
     $('quest').textContent = s.quest ? `เควส: ${s.quest}` : '';
@@ -80,6 +86,8 @@ $('save').onclick = async () => {
 
 chrome.storage.local.get('config').then(({ config: saved }) => {
   config = { ...DEFAULT, ...saved };
+  // ค่าที่บันทึกจากรุ่น 1 ไม่มีสกิลชุดหลัง เติมต่อท้ายให้
+  if (saved && saved.autopilot === undefined) config.skillOrder = [...config.skillOrder, ...DEFAULT.skillOrder.filter(d => !config.skillOrder.some(s => s[0] === d[0]))];
   show(config);
   refresh('status');
   setInterval(() => refresh('status'), 1000);

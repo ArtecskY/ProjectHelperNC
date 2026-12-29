@@ -26,5 +26,5 @@
     return true;
   });
 
-  chrome.storage.local.get('config').then(({ config }) => { if (config) ask('configure', config); });
+  chrome.storage.local.get('config').then(({ config }) => ask('resume', config));   // โหลดหน้าใหม่แล้วทำต่อเองถ้าก่อนหน้านี้เปิดไว้
 })();

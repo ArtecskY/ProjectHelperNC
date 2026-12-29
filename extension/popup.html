@@ -29,6 +29,9 @@
   </div>
   <details>
     <summary>ตั้งค่า</summary>
+    <label><input type="checkbox" id="autopilot"> ทำงานเอง: เควสติดให้ไปฟาร์มแล้วกลับมาลองใหม่</label>
+    <label><input type="checkbox" id="autoEquip"> ใส่ชุดที่ดีกว่าให้</label>
+    <label><input type="checkbox" id="sellCommon"> ตั้งขายของมีค่าทั่วไป (ของหายากเก็บไว้)</label>
     <label><input type="checkbox" id="autoPoints"> ลงสเตตัสและสกิลให้</label>
     <label>ลำดับสเตตัส <input type="text" id="stats"></label>
     <label>ลำดับอัปสกิล (รหัส:เลเวล) <input type="text" id="skills"></label>
@@ -36,6 +39,10 @@
       <label>ยาแดงขั้นต่ำ <input type="number" id="minRedPotions" min="0" max="999"></label>
       <label>ตายได้กี่ครั้ง <input type="number" id="maxDeaths" min="1" max="99"></label>
       <label>เควสค้าง (นาที) <input type="number" id="stuckMinutes" min="1" max="600"></label>
+    </div>
+    <div class="nums">
+      <label>ขายชิ้นละไม่เกิน <input type="number" id="sellMaxPrice" min="0" max="200"></label>
+      <label>เผื่อเลเวลแมพ <input type="number" id="mapMargin" min="0" max="20"></label>
     </div>
     <div id="error"></div>
     <div class="row">

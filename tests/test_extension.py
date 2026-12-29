@@ -77,10 +77,49 @@ def main():
         game.wait_for_function("window.__ncHelper.config.minRedPotions === 7", timeout=5000)
         check("saved config applied after reload", True)
 
-        game.evaluate("G.gate = 32; draw()")
+        # autopilot: เควสติดเลเวล -> ใส่ชุด ตั้งขาย เริ่มฟาร์ม -> เลเวลถึง -> กลับไปทำเควส
+        game.evaluate("Object.assign(G, { gate: 36, hideGate: true, auto: false, red: 100, stage: 'idle' }); draw()")
         popup.click("#start")
-        popup.locator("#state", has_text="เควสรอ Lv 32").wait_for(timeout=8000)
-        check("level gate stops script", not game.evaluate("window.__ncHelper.status().running"))
+        try: popup.locator("#state", has_text="กำลังฟาร์ม").wait_for(timeout=8000)
+        except Exception: pass
+        H = "window.__ncHelper"
+        def until(js, ms=25000):
+            try: game.wait_for_function(js, timeout=ms); return True
+            except Exception: return False
+        dump = lambda: str(game.evaluate(H + ".history.slice(-14)"))
+        check("level gate switches to farm", game.evaluate(H + ".status().mode") == "farm", dump())
+        check("equips only better gear", until("G.worn.length") and game.evaluate("G.worn.join()") == "good", dump())
+        check("starts game AUTO", until("G.auto"), dump())
+        check("leaves quest AUTO", until("G.auto && !G.questAuto"), dump())
+        go = game.evaluate("G.go")
+        popup.wait_for_timeout(4000)
+        check("remembers hidden level gate", game.evaluate("G.go") == go, dump())
+        check("sells common only", game.evaluate("Object.keys(G.sell).join()") == "mat_vp_fluff", str(game.evaluate("G.sell")))
+        check("keeps map in level range", game.evaluate("G.map") == "marsh2")
+        check("windows closed", until("!G.autoWin && !G.bag", 5000))
+        game.evaluate("G.lv = 30")
+        popup.wait_for_timeout(9000)
+        check("skips map that is too hard", game.evaluate("G.map") == "marsh2", dump())
+        game.evaluate("G.lv = 32")
+        check("moves map on level up", until("G.map === 'woods'"), dump())
+        game.evaluate("""async () => { for (let i = 0; i < 3; i++) { G.dead = true; draw(); await new Promise(r => setTimeout(r, 6000)); G.dead = false; draw(); await new Promise(r => setTimeout(r, 4000)); } }""")
+        check("leaves map after 3 deaths", until("G.map !== 'woods'"), dump())
+        game.evaluate("G.auto = false; draw()")
+        check("restarts AUTO when off", until("G.auto", 40000), dump())
+        popup.wait_for_timeout(800)
+        keep = game.evaluate("({ lv: G.lv })")
+        game.reload()
+        check("resumes after reload", until("window.__ncHelper && window.__ncHelper.status().running"), "")
+        game.evaluate("G.lv = 37; G.red = 100; G.gate = 0; G.hideGate = false")
+        check("returns to quest", until(H + ".status().mode === 'quest'", 40000), dump())
+        game.evaluate("G.red = 2; draw()")
+        check("low potions go farm", until(H + ".status().mode === 'farm'"), dump())
+        popup.click("#stop")
+        check("stop works in farm", until("!window.__ncHelper.status().running", 5000))
+        M = game.evaluate("""() => { const { parseMap: p, chooseMap: c } = window.__ncHelper.logic;
+          const m = [p('a', 'ต้นลำธาร 80 Lv 20–28 เหมาะ EXP 81%'), p('b', 'ยอดน้ำตก 4 แมพ Lv 26–34'), p('c', 'ลับ Lv 26–34'), p('d', 'เหมืองมด 69 Lv 15–25 ดันเจี้ยน')];
+          return [m[0].name, m[0].walk, m[1].walk, m[2].reachable, c(m, 40, '').id, c([m[2]], 40, '')]; }""")
+        check("map parsing", M == ["ต้นลำธาร", 0, 4, False, "a", None], str(M))
         check("no forbidden clicks", game.evaluate("G.bad") == 0, str(game.evaluate("G.bad")))
         ctx.close()
     server.shutdown()

@@ -15,7 +15,7 @@ INIT = """
 SNAP = """
 () => {
   const h = window.__ncHelper, s = h ? h.status() : null;
-  const auto = document.querySelector('button[aria-label^="ออโต้ฟาร์ม"]');
+  const auto = document.querySelector('button[data-a="autoT"], button[aria-label^="ออโต้ฟาร์ม"]');
   return { ready: !!auto && auto.getClientRects().length > 0,       // เข้าเกมถึงหน้าเล่นแล้ว
     loaded: !!h, running: !!s && s.running, red: s ? s.red : null, quest: s ? s.quest : '',
     history: h ? h.history.slice(-60) : [],

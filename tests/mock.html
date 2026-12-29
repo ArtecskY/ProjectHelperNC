@@ -5,13 +5,15 @@
 <style>.out #hud { display: none } button { margin: 4px } #dead { background: #333; color: #fff; padding: 20px }</style>
 <body>
 <div id="hud">
-  <button id="b-stat" aria-label="สเตตัส (C)">สเตตัส</button>
-  <button id="b-skill" aria-label="สกิล (K)">สกิล</button>
+  <button id="b-stat" data-a="C" title="สเตตัส (C)">สเตตัส</button>
+  <button id="b-skill" data-a="K" title="สกิล (K)">สกิล</button>
   <button id="b-shop" aria-label="เติมเพชร">เติมเพชร</button>
   <button id="b-red" class="ghost qs">1</button>
   <div class="wkr step"><div class="wkt"><button class="ghost wkb">พาไป</button><span id="q-name"></span></div>
     <div class="wks"><span id="q-time">กลางวันแล้ว · อีก 20 นาทีจะมืด</span> · <span id="q-step"></span></div></div>
-  <button id="b-auto" class="ghost ay" aria-label="ออโต้ฟาร์ม (Z)">AUTO</button>
+  <button id="b-auto" class="ghost ay" data-a="autoT" title="ออโต้ฟาร์ม (Z)">AUTO</button>
+  <button data-a="autoS" aria-label="ตั้งค่า AUTO">ตั้งค่า</button><button data-a="I" title="กระเป๋า (I)">กระเป๋า</button>
+  <div data-f="lvs"></div><div id="auto-win"></div><div id="bag-win"></div>
   <div id="dialog"></div>
   <div id="windows"></div>
 </div>
@@ -29,7 +31,7 @@ function draw() {
   $('#b-red').setAttribute('aria-label', `ยาแดง ขนาดอัตโนมัติ · ยาแดงเล็ก 0 · ยาแดงกลาง ${G.red} · ยาแดงใหญ่ 0 · คลิกขวาเพื่อเปลี่ยน`);
   $('#b-auto').classList.toggle('on', G.auto);
   $('#q-name').textContent = 'เควสที่ ' + (G.done + 1);
-  $('#q-step').textContent = G.gate ? `มอนแรงเกินไป ฝึกให้ถึง Lv ${G.gate} ก่อน` : `ของเควส ${G.items}/${G.need}`;
+  $('#q-step').textContent = G.gate && !(G.hideGate && !G.questAuto) ? `มอนแรงเกินไป ฝึกให้ถึง Lv ${G.gate} ก่อน` : `ของเควส ${G.items}/${G.need}`;
   // วาดปุ่มใหม่เฉพาะตอนเปลี่ยนหน้า เหมือนเกมจริงที่ปุ่มเดิมยังอยู่หลังกด
   const say = { offer: ['รับเควส ▷'], turnin: ['ส่งเควส'], reward: ['รับรางวัล'] }[G.stage] || [];
   if ($('#dialog').dataset.stage !== G.stage) { $('#dialog').dataset.stage = G.stage;
@@ -56,8 +58,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   G.clicks++;
-  if (b.classList.contains('wkb')) { G.go++; G.auto = true; if (G.stage === 'idle' && !G.gate) G.stage = 'walk'; if (G.deadly) setTimeout(() => { G.dead = true; G.auto = false; draw(); }, 1500); }
-  else if (b.id === 'b-auto') G.auto = !G.auto;
+  if (b.classList.contains('wkb')) { G.go++; G.auto = G.questAuto = true; if (G.stage === 'idle' && !G.gate) G.stage = 'walk'; if (G.deadly) setTimeout(() => { G.dead = true; G.auto = false; draw(); }, 1500); }
+  else if (b.id === 'b-auto') { G.auto = !G.auto; G.questAuto = false; }
   else if (b.id === 'b-stat') G.open = G.open === 'stat' ? '' : 'stat';
   else if (b.id === 'b-skill') G.open = G.open === 'skill' ? '' : 'skill';
   else if (b.id === 'b-shop' || b.dataset.bad !== undefined) G.bad++;
@@ -79,6 +81,46 @@ setInterval(() => {
   draw();
 }, 700);
 G.out = on => document.body.classList.toggle('out', on);      // หน้าล็อกอิน/เลือกตัวละคร: ยังไม่เห็นปุ่มในเกม
+
+// หน้าต่าง AUTO และกระเป๋าแบบย่อ (โครงเดียวกับเกมรุ่น data-a / data-ap) ปุ่มปิดรับเฉพาะลำดับเมาส์ครบ
+Object.assign(G, { lv: 29, map: 'marsh2', page: 'home', pick: false, sell: {}, worn: [], deaths: 0,
+  maps: { marsh2: 'ต้นลำธาร 80 Lv 20–28 เหมาะ', woods: 'ป่าเห็ดเรืองแสง 114 Lv 25–40 เหมาะ บอส', far: 'ป่าโอ๊กยักษ์ 5 แมพ Lv 24–40 เหมาะ', locked: 'หุบลับ Lv 22–60', grave: 'เนินสุสานโบสถ์ร้าง 69 Lv 18–30 เหมาะ' },
+  mats: { mat_vp_fluff: 'ขนนุ่มสีทอง มี 5 · 18 เหรียญ', mat_vp_eye: 'ตานกฮูก หายาก มี 1 · 400 เหรียญ', mat_sunspark: 'ประกายแดด มี 1 · 2 เหรียญ' } });
+const X = '<button data-sqb="close" aria-label="ปิด">x</button>';
+function drawAuto() {
+  let h = '';
+  if (G.autoWin) { h = '<div class="win">ออโต้ฟาร์ม ' + X + '<button data-pg="farm">แมพและมอน</button><button data-pg="sfilter">ตัวกรองของ</button>';
+    if (G.page === 'farm') { h += `<span data-ap="farmfav" data-ap-v="${G.map}">*</span><span data-ap="farmpick" data-ap-v="main">เลือกเอง</span><span data-ap="farmmap" data-ap-v="woods" data-ap-for="main">ป่าเห็ดเรืองแสง</span>`;
+      if (G.pick) h += '<span data-ap="mapf" data-ap-v="go">ไปได้ตอนนี้</span>' + Object.entries(G.maps).map(([k, t]) => `<div data-ap="farmmap" data-ap-v="${k}">${t}</div>`).join(''); }
+    if (G.page === 'sfilter') { h += '<b data-ap="ftab" data-ap-v="mats">วัตถุดิบ</b>';
+      if (G.mat) h += '<b data-ap="fscope" data-ap-v="bag">ในกระเป๋า</b>' + Object.entries(G.mats).map(([k, t]) => `<div><p>${t}</p><span><i data-ap="fate" data-ap-id="${k}" data-ap-v="sell" class="${G.sell[k] ? 'on' : ''}">ขาย</i><i data-ap="fate" data-ap-id="${k}" data-ap-v="keep">เก็บ</i></span></div>`).join(''); }
+    h += `<button class="aw-go ${G.auto ? 'stop' : 'start'}" id="farm">เริ่มฟาร์ม</button></div>`; }
+  $('#auto-win').innerHTML = h;
+  $('#bag-win').innerHTML = G.bag ? '<div class="win"><p>กระเป๋า</p>' + X + '<button data-tab="gear">อุปกรณ์</button>' + ['good', 'bad'].filter(k => !G.worn.includes(k)).map(k =>
+    `<button class="sl" data-k="${k}" aria-label="เสื้อ${k} คะแนนชิ้น 5"><img width=5 height=5 src="assets/kui/wc_${k === 'good' ? 'up' : 'down'}.png"></button>`).join('') + '</div>' +
+    (G.tip ? `<div class="win"><p>เสื้อ${G.tip} ดีกว่าที่ใส่อยู่</p>${X}<button data-wear="${G.tip}">สวมใส่</button></div>` : '') : '';
+}
+let down = false;
+document.addEventListener('pointerdown', e => { down = !!e.target.closest('[data-sqb]'); }, true);
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-a],[data-ap],[data-pg],[data-sqb],[data-k],[data-wear],#farm'); if (!t) return;
+  const d = t.dataset;
+  if (d.sqb) { if (!down) return; down = false; const w = t.closest('.win').innerText; if (/^ออโต้/.test(w)) G.autoWin = G.pick = false; else if (/^กระเป๋า/.test(w)) { G.bag = false; G.tip = ''; } else G.tip = ''; }
+  else if (d.a === 'autoS') G.autoWin = !G.autoWin;
+  else if (d.a === 'I') G.bag = !G.bag;
+  else if (d.pg) G.page = d.pg;
+  else if (d.ap === 'farmpick') G.pick = !G.pick;
+  else if (d.ap === 'farmmap') G.map = d.apV;
+  else if (d.ap === 'ftab') G.mat = true;
+  else if (d.ap === 'fate') G.sell[d.apId] = d.apV === 'sell';
+  else if (t.id === 'farm') G.auto = !G.auto;
+  else if (d.wear) { G.worn.push(d.wear); G.tip = ''; }
+  else if (d.k) G.tip = d.k;
+  else return;
+  drawAuto();
+}, true);
+setInterval(() => { $('[data-f=lvs]').textContent = `Lv ${G.lv} | Job Lv 46`; }, 200);
+$('[data-f=lvs]').textContent = 'Lv 29 | Job Lv 46';
 draw();
 </script>
 </body>
