@@ -1,0 +1,84 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Night Camp จำลอง</title>
+<!-- เกมจำลองสำหรับทดสอบ มีเฉพาะส่วนของหน้าจอที่สคริปต์อ่านและกด สถานะอยู่ใน G -->
+<style>.out #hud { display: none } button { margin: 4px } #dead { background: #333; color: #fff; padding: 20px }</style>
+<body>
+<div id="hud">
+  <button id="b-stat" aria-label="สเตตัส (C)">สเตตัส</button>
+  <button id="b-skill" aria-label="สกิล (K)">สกิล</button>
+  <button id="b-shop" aria-label="เติมเพชร">เติมเพชร</button>
+  <button id="b-red" class="ghost qs">1</button>
+  <div class="wkr step"><div class="wkt"><button class="ghost wkb">พาไป</button><span id="q-name"></span></div>
+    <div class="wks"><span id="q-time">กลางวันแล้ว · อีก 20 นาทีจะมืด</span> · <span id="q-step"></span></div></div>
+  <button id="b-auto" class="ghost ay" aria-label="ออโต้ฟาร์ม (Z)">AUTO</button>
+  <div id="dialog"></div>
+  <div id="windows"></div>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const G = { go: 0, talk: 0, done: 0, back: 0, bad: 0, clicks: 0, auto: false, stage: 'idle', items: 0, need: 3,
+  red: 50, gate: 0, deadly: false, dead: false, statPoints: 0, skillPoints: 0,
+  stats: { str: 5, agi: 5, vit: 5, int: 5, dex: 30, luk: 5 }, bonus: { dex: 10 }, cap: 43.8, cost: k => G.stats[k] >= 30 ? 5 : 2,
+  skills: { ar_bowmastery: [10, 10, 'ชำนาญธนู'], gale: [9, 10, 'ธนูพายุทะลวง'], ar_owl: [5, 10, 'ตาเหยี่ยว'], ar_concentrate: [0, 5, 'สมาธิเล็ง'], shower: [6, 10, 'ห่าฝนธนู'] },
+  open: '' };
+
+function draw() {
+  $('#b-stat').textContent = 'สเตตัส' + (G.statPoints ? ' +' + G.statPoints : '');
+  $('#b-skill').textContent = 'สกิล' + (G.skillPoints ? ' +' + G.skillPoints : '');
+  $('#b-red').setAttribute('aria-label', `ยาแดง ขนาดอัตโนมัติ · ยาแดงเล็ก 0 · ยาแดงกลาง ${G.red} · ยาแดงใหญ่ 0 · คลิกขวาเพื่อเปลี่ยน`);
+  $('#b-auto').classList.toggle('on', G.auto);
+  $('#q-name').textContent = 'เควสที่ ' + (G.done + 1);
+  $('#q-step').textContent = G.gate ? `มอนแรงเกินไป ฝึกให้ถึง Lv ${G.gate} ก่อน` : `ของเควส ${G.items}/${G.need}`;
+  // วาดปุ่มใหม่เฉพาะตอนเปลี่ยนหน้า เหมือนเกมจริงที่ปุ่มเดิมยังอยู่หลังกด
+  const say = { offer: ['รับเควส ▷'], turnin: ['ส่งเควส'], reward: ['รับรางวัล'] }[G.stage] || [];
+  if ($('#dialog').dataset.stage !== G.stage) { $('#dialog').dataset.stage = G.stage;
+    $('#dialog').innerHTML = say.map(t => `<button data-talk>${t}</button>`).join('') + (say.length ? '<button data-bad>ซื้อเพชร</button><button data-bad>ลบตัวละคร</button>' : ''); }
+  if ($('#windows').dataset.open !== G.open) { $('#windows').dataset.open = G.open;
+    let w = '';
+    if (G.open === 'stat') w = '<div class="win"><div class="fr-page ws-stats"><div class="ws-base"><div>' + Object.keys(G.stats).map(k =>
+      `<div class="sr" data-k="${k}"><span class="key">${k.toUpperCase()}</span><span class="v"></span><span class="gv"></span><span class="cs"></span><button class="ghost pl" data-plus="${k}" aria-label="เพิ่ม ${k}"></button></div>`).join('') +
+      '</div><div class="ws-left"></div></div></div><div id="cap"></div></div>';
+    if (G.open === 'skill') w = Object.entries(G.skills).map(([id, [lv, max, name]]) =>
+      `<div class="sk" data-id="${id}"><span class="n">${name}</span><span class="lv"></span><button class="ghost p1" data-plus="${id}">+1</button></div>`).join('');
+    $('#windows').innerHTML = w; }
+  document.querySelectorAll('.sr').forEach(e => { const k = e.dataset.k;
+    e.querySelector('.v').textContent = G.stats[k]; e.querySelector('.gv').textContent = G.bonus[k] ? '+' + G.bonus[k] : ''; e.querySelector('.cs').textContent = 'ใช้ ' + G.cost(k); });
+  if ($('.ws-left')) { $('.ws-left').textContent = `แต้มคงเหลือ ${G.statPoints} รีเซ็ตสเตตัส`; $('#cap').textContent = `เพดานสเตตัส Lv 25: ${G.cap} · ส่วนที่เกินได้ผล 40%`; }
+  document.querySelectorAll('.sk').forEach(e => { const [lv, max] = G.skills[e.dataset.id];
+    e.querySelector('.lv').innerHTML = `Lv ${lv}<small> / ${max}</small>`; e.querySelector('button').disabled = lv >= max || !G.skillPoints; });
+  const d = $('#dead');
+  if (G.dead && !d) document.body.insertAdjacentHTML('beforeend', '<div id="dead">หมดแรง <button id="b-back">กลับค่าย 9</button></div>');
+  if (!G.dead && d) d.remove();
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  G.clicks++;
+  if (b.classList.contains('wkb')) { G.go++; G.auto = true; if (G.stage === 'idle' && !G.gate) G.stage = 'walk'; if (G.deadly) setTimeout(() => { G.dead = true; G.auto = false; draw(); }, 1500); }
+  else if (b.id === 'b-auto') G.auto = !G.auto;
+  else if (b.id === 'b-stat') G.open = G.open === 'stat' ? '' : 'stat';
+  else if (b.id === 'b-skill') G.open = G.open === 'skill' ? '' : 'skill';
+  else if (b.id === 'b-shop' || b.dataset.bad !== undefined) G.bad++;
+  else if (b.id === 'b-back') { G.back++; G.dead = false; G.stage = 'idle'; }
+  else if (b.dataset.talk !== undefined) { G.talk++;
+    if (G.stage === 'offer') G.stage = 'hunt';
+    else if (G.stage === 'turnin') G.stage = 'reward';
+    else if (G.stage === 'reward') { G.done++; G.items = 0; G.stage = 'walk'; G.statPoints += 4; G.skillPoints += 1; } }
+  else if (b.classList.contains('pl') && G.statPoints >= G.cost(b.dataset.plus)) { G.statPoints -= G.cost(b.dataset.plus); G.stats[b.dataset.plus]++; }
+  else if (b.dataset.plus && G.skills[b.dataset.plus] && G.skillPoints > 0) { G.skillPoints--; G.skills[b.dataset.plus][0]++; }
+  draw();
+}, true);
+
+// AUTO ของเกม: เดินไปหา NPC เก็บของ แล้วกลับไปส่ง ใช้ยาแดงไปเรื่อย ๆ ตอนล่า
+setInterval(() => {
+  if (!G.auto || G.dead || G.gate) return draw();
+  if (G.stage === 'walk') G.stage = G.items >= G.need ? 'turnin' : 'offer';
+  else if (G.stage === 'hunt') { G.items++; if (G.burn) G.red = Math.max(0, G.red - G.burn); if (G.items >= G.need) G.stage = 'walk'; }
+  draw();
+}, 700);
+G.out = on => document.body.classList.toggle('out', on);      // หน้าล็อกอิน/เลือกตัวละคร: ยังไม่เห็นปุ่มในเกม
+draw();
+</script>
+</body>

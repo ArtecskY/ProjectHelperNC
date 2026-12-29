@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Night Camp Quest Helper",
+  "version": "1.2.0",
+  "description": "ช่วยกดบทสนทนา รับ/ส่งเควส เดินเควส และลงแต้มใน Night Camp โดยใช้ AUTO ของเกม",
+  "minimum_chrome_version": "111",
+  "permissions": ["storage"],
+  "host_permissions": ["https://play.nightcamp.app/*"],
+  "action": { "default_title": "Night Camp Quest Helper", "default_popup": "popup.html" },
+  "content_scripts": [
+    { "matches": ["https://play.nightcamp.app/*"], "js": ["helper.js", "page.js"], "world": "MAIN", "run_at": "document_idle" },
+    { "matches": ["https://play.nightcamp.app/*"], "js": ["bridge.js"], "run_at": "document_idle" }
+  ]
+}

@@ -1,0 +1,7 @@
+.venv/
+profile/
+config.json
+log.txt
+__pycache__/
+*.new
+*.tmp
