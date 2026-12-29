@@ -1,13 +1,13 @@
 {
- "version": "2.0",
- "released": "2026-12-30 03:48",
+ "version": "2.1",
+ "released": "2026-12-30 04:11",
  "files": {
   "bot.py": "8871825e7d20aa1be96fe7dbe5bdf356184a705ec62f26dd9002ef5b13a5c526",
   "game.py": "9d0cc1e74e922bf060b1f901474a840f53d3f1207bf24cb831c2872a77a9b998",
   "logic.py": "0e09c76cfc0d914b7e045daefa6fd60d5a943ecb031cc122bdad3a2d4f19fc41",
   "ui.py": "17df67e6e991f9f51120727be6e2764422ec616701aabe0d96e08d54092926aa",
   "update.py": "1762d18292398f061cd610f5a6ecb9b89c44f5df3f87b682a0858a0ed39179a3",
-  "nightcamp-quest-helper.user.js": "f1e39ceaf8ddb2d4b097121411039b4e4c3af2db813e929918019f563f1f8016",
+  "nightcamp-quest-helper.user.js": "867001f017f3c03f93be9ded50ddfcc28bf3d099fdf8f89fbc38695e34e9a4e0",
   "requirements.txt": "c71c43f79d2fd4e5ee1f3c22429287fbbc8935dfa24f64a0e821a0deb29b86c4",
   "README.md": "fc3ee36bfe69625a295c75553fdcce98ef82db0be8f082d7696da32afa26be16"
  }

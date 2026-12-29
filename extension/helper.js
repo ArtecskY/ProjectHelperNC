@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Night Camp Quest Helper
 // @namespace    nightcamp-quest-helper
-// @version      2.0.0
+// @version      2.1.0
 // @description  ช่วยกดบทสนทนา รับ/ส่งเควส เดินเควส และลงแต้ม โดยใช้ AUTO ของเกม
 // @match        https://play.nightcamp.app/*
 // @run-at       document-idle
@@ -25,6 +25,9 @@
     skillOrder: [           // [รหัสสกิล, เลเวลเป้าหมาย] ค่าตั้งต้นสำหรับนักธนู
       ['ar_bowmastery', 10], ['gale', 10], ['ar_owl', 10],
       ['ar_concentrate', 5], ['shower', 10],
+      // มือปืน (ปืนพกคู่) อาชีพอื่นไม่มีรหัสพวกนี้ สคริปต์จะข้ามไปเอง
+      ['gs_mastery', 3], ['gs_triple', 5], ['gs_ricochet', 5], ['gs_triple', 10], ['gs_sixth', 10],
+      ['gs_mastery', 10], ['gs_rapid', 10], ['gs_eye', 5], ['gs_stars', 5],
       ['ar_doubleshot', 10], ['double', 10], ['starshot', 5],
     ],
     autopilot: false,       // true = ไม่หยุดเมื่อเควสติด แต่สลับไปฟาร์มเก็บเลเวลแล้วกลับมาลองเควสใหม่ (ต้องมี AUTO Premium)
@@ -32,7 +35,7 @@
     sellCommon: true,       // ตั้งให้ AUTO ขายของมีค่าทั่วไป
     sellMaxPrice: 100,      // ขายเฉพาะชนิดที่ราคาต่อชิ้นไม่เกินนี้ ของหายากเก็บไว้
     mapMargin: 5,           // เลเวลเราต้องสูงกว่าเลเวลต่ำสุดของแมพอย่างน้อยเท่านี้
-    mapAhead: 1,            // เลเวลกลางของแมพสูงกว่าเราได้ไม่เกินเท่านี้ กันแมพช่วงกว้างที่มีมอนเก่งปน
+    mapAhead: -2,           // เลเวลกลางของแมพต้องต่ำกว่าเราอย่างน้อย 2 (ค่าลบ = ต่ำกว่า) แมพช่วงกว้างมีมอนเก่งปน
     maxWalkMaps: 2,         // แมพที่วาร์ปไม่ได้ ยอมเดินผ่านไม่เกินกี่แมพ
     farmDeaths: 3,          // ตายครบใน 20 นาที ให้ย้ายแมพ
     retryQuestMinutes: 45,  // เควสติดแล้วฟาร์มกี่นาทีจึงลองใหม่ (หรือเลเวลขึ้น)
@@ -117,7 +120,13 @@
 
   const addSkills = () => withWindow('สกิล (K)', '.sk', async () => {
     const level = id => num((/Lv\s*(\d+)/.exec(text(document.querySelector(`.sk[data-id="${id}"] .lv`))) || [])[1]);
+    // หน้าต่างแสดงทีละอาชีพ จึงต้องจดว่าสกิลไหนอยู่แท็บไหน
+    const win = document.querySelector('.sk').closest('.win') || document, where = {};
+    const tabs = [...win.querySelectorAll('[data-tab]')].map(t => t.dataset.tab).filter(t => t !== 'jobs' && t !== 'shared');
+    const open = async t => { win.querySelector(`[data-tab="${t}"]`)?.click(); await sleep(350); };
+    for (const t of tabs) { await open(t); for (const e of document.querySelectorAll('.sk[data-id]')) where[e.dataset.id] = t; }
     for (const [id, target] of CONFIG.skillOrder) {
+      if (tabs.length) { if (!where[id]) continue; if (!document.querySelector(`.sk[data-id="${id}"]`)) await open(where[id]); }
       for (let i = 0; i < 10 && state.running; i++) {
         const before = level(id), plus = document.querySelector(`.sk [data-plus="${id}"]`);
         if (!plus || plus.disabled || !(before < target)) break;
@@ -391,7 +400,7 @@
   paint();
 
   window.__ncHelper = {
-    start, stop, config: CONFIG, history, version: '2.0.0',
+    start, stop, config: CONFIG, history, version: '2.1.0',
     resume() { if (!state.running && CONFIG.autopilot && saved().on) start(true); },
     status: () => ({ ...state, auto: autoOn(), red: redPotions(), quest: questText(), level: myLevel() }),
     logic: { parseMap, chooseMap, gateLevel },

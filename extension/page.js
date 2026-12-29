@@ -1,8 +1,8 @@
 // รันในหน้าเกม (MAIN world) ต่อจาก helper.js: รับคำสั่งจาก bridge.js แล้วสั่ง window.__ncHelper
 (() => {
   'use strict';
-  if (window.__ncPage) return;
-  window.__ncPage = true;
+  window.__ncPage?.abort?.();             // รุ่นใหม่ถูกใส่ทับ ให้ตัวเก่าเลิกฟังคำสั่ง
+  const life = window.__ncPage = new AbortController();
   const H = () => window.__ncHelper;
   H().config.autopilot = true;          // ส่วนขยายทำงานเองเป็นค่าเริ่มต้น ปิดได้ในหน้าตั้งค่า
   const STATS = ['str', 'agi', 'vit', 'int', 'dex', 'luk'];
@@ -43,5 +43,5 @@
       if (m.cmd === 'stop') h.stop('หยุดจากหน้าต่างส่วนขยาย');
     }
     window.postMessage({ from: 'nc-page', id: m.id, status: status() }, location.origin);
-  });
+  }, { signal: life.signal });
 })();

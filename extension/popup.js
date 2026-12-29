@@ -6,6 +6,8 @@ const DEFAULT = {
   autoPoints: true, minRedPotions: 20, maxDeaths: 2, stuckMinutes: 10,
   statOrder: ['dex', 'agi', 'luk', 'vit'],
   skillOrder: [['ar_bowmastery', 10], ['gale', 10], ['ar_owl', 10], ['ar_concentrate', 5], ['shower', 10],
+    ['gs_mastery', 3], ['gs_triple', 5], ['gs_ricochet', 5], ['gs_triple', 10], ['gs_sixth', 10],
+    ['gs_mastery', 10], ['gs_rapid', 10], ['gs_eye', 5], ['gs_stars', 5],
     ['ar_doubleshot', 10], ['double', 10], ['starshot', 5]],
 };
 const FLAGS = ['autopilot', 'autoPoints', 'autoEquip', 'sellCommon'];

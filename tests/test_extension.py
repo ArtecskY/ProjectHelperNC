@@ -18,7 +18,7 @@ def main():
     tmp = pathlib.Path(tempfile.mkdtemp())
     ext = tmp / "ext"
     shutil.copytree(ROOT / "extension", ext)
-    for name in ("manifest.json", "popup.js"):
+    for name in ("manifest.json", "popup.js", "background.js"):
         p = ext / name
         p.write_text(p.read_text(encoding="utf-8").replace("https://play.nightcamp.app/*", origin + "/*"), encoding="utf-8")
 
@@ -39,6 +39,8 @@ def main():
         ext_id = None
         probe = ctx.new_page()
         probe.goto("chrome://extensions")
+        probe.evaluate("chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true })")   # ไม่เปิดแล้ว Chrome จะปิดส่วนขยายตอนโหลดใหม่
+        probe.wait_for_timeout(800)
         ext_id = probe.evaluate("""async () => (await chrome.management.getAll()).find(e => e.name === 'Night Camp Quest Helper')?.id""") \
             if probe.evaluate("typeof chrome.management") != "undefined" else None
         if not ext_id:
@@ -100,7 +102,7 @@ def main():
         game.evaluate("G.lv = 30")
         popup.wait_for_timeout(9000)
         check("skips map that is too hard", game.evaluate("G.map") == "marsh2", dump())
-        game.evaluate("G.lv = 32")
+        game.evaluate("G.lv = 35")
         check("moves map on level up", until("G.map === 'woods'"), dump())
         game.evaluate("""async () => { for (let i = 0; i < 3; i++) { G.dead = true; draw(); await new Promise(r => setTimeout(r, 6000)); G.dead = false; draw(); await new Promise(r => setTimeout(r, 4000)); } }""")
         check("leaves map after 3 deaths", until("G.map !== 'woods'"), dump())
@@ -120,6 +122,13 @@ def main():
           const m = [p('a', 'ต้นลำธาร 80 Lv 20–28 เหมาะ EXP 81%'), p('b', 'ยอดน้ำตก 4 แมพ Lv 26–34'), p('c', 'ลับ Lv 26–34'), p('d', 'เหมืองมด 69 Lv 15–25 ดันเจี้ยน')];
           return [m[0].name, m[0].walk, m[1].walk, m[2].reachable, c(m, 40, '').id, c([m[2]], 40, '')]; }""")
         check("map parsing", M == ["ต้นลำธาร", 0, 4, False, "a", None], str(M))
+        # อัปเดตเอง: เปลี่ยนไฟล์บนดิสก์ แล้วส่วนขยายต้องโหลดใหม่และทำต่อโดยหน้าเกมไม่รีเฟรช
+        game.evaluate("window.__sameTab = true; void window.__ncHelper.start()")
+        for name in ("manifest.json", "helper.js"):
+            f = ext / name
+            f.write_text(f.read_text(encoding="utf-8").replace("2.1.0", "9.9.9"), encoding="utf-8")
+        check("self-updates from disk", until("window.__ncHelper.version === '9.9.9'", 100000), str([w.url for w in ctx.service_workers]))
+        check("resumes without page refresh", until("window.__sameTab && window.__ncHelper.status().running", 8000))
         check("no forbidden clicks", game.evaluate("G.bad") == 0, str(game.evaluate("G.bad")))
         ctx.close()
     server.shutdown()
