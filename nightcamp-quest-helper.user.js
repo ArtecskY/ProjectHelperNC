@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Night Camp Quest Helper
 // @namespace    nightcamp-quest-helper
-// @version      2.2.0
+// @version      2.3.0
 // @description  ช่วยกดบทสนทนา รับ/ส่งเควส เดินเควส และลงแต้ม โดยใช้ AUTO ของเกม
 // @match        https://play.nightcamp.app/*
 // @run-at       document-idle
@@ -309,13 +309,24 @@
     questLevel: state.questLevel, gate: state.gate, banned: state.banned, map: state.map, mapName: state.mapName })); } catch { /* เก็บไม่ได้ก็ทำงานต่อ */ } };
   const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
   const state = { running: false, run: 0, deaths: 0, lastGo: 0, needGo: false, lastPoints: 0, seen: '', seenAt: 0, badge: '',
-    mode: 'quest', questAt: 0, questLevel: 0, banned: {}, map: '', mapName: '', recent: [], lastUpkeep: 0, offAt: 0, level: 0, deadSeen: false, deadAt: 0, restart: false, gate: 0 };
+    mode: 'quest', questAt: 0, questLevel: 0, banned: {}, map: '', mapName: '', recent: [], lastUpkeep: 0, offAt: 0, level: 0, deadSeen: false, deadAt: 0, restart: false, gate: 0, outAt: 0, enterAt: 0 };
   // autopilot สลับไปฟาร์ม ถ้าปิดอยู่ให้หยุดแบบเดิม
   const blocked = why => CONFIG.autopilot ? toFarm(why) : stop(why);
 
+  // ยังไม่เห็นหน้าเล่น: ถ้าค้างหน้าเลือกตัวละครเกิน 8 วินาที กด "เข้าเล่น" ด้วยตัวที่เกมเลือกไว้ ไม่แตะหน้าล็อกอิน
+  function enterGame() {
+    const now = Date.now(), b = buttons().find(e => text(e) === 'เข้าเล่น');
+    state.seenAt = now; state.level = 0; state.offAt = 0;
+    if (!CONFIG.autopilot || !b) { state.outAt = 0; return; }
+    state.outAt = state.outAt || now;
+    if (now - state.outAt < 8000 || now - state.enterAt < 60000) return;
+    state.enterAt = now; b.click(); log('กดเข้าเล่น');
+  }
+
   async function tick() {
     if (humanCheck()) return stop('มีหน้าตรวจว่าเป็นมนุษย์ กรุณาทำเอง');
-    if (!document.querySelector('button[data-a="autoT"]') && !byLabel('ออโต้ฟาร์ม')) { state.seenAt = Date.now(); return; }  // ยังไม่เข้าเกม
+    if (!hud('autoT', 'ออโต้ฟาร์ม')) return enterGame();
+    state.outAt = 0;
     if (state.mode === 'farm' && CONFIG.autopilot) {
       const talk = buttons().find(b => TALK.test(text(b)));
       if (talk) { talk.click(); return; }
@@ -400,7 +411,7 @@
   paint();
 
   window.__ncHelper = {
-    start, stop, config: CONFIG, history, version: '2.2.0',
+    start, stop, config: CONFIG, history, version: '2.3.0',
     resume() { if (!state.running && CONFIG.autopilot && saved().on) start(true); },
     status: () => ({ ...state, auto: autoOn(), red: redPotions(), quest: questText(), level: myLevel() }),
     logic: { parseMap, chooseMap, gateLevel },
