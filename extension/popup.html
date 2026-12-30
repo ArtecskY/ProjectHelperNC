@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <style>
-  body { width: 340px; margin: 0; padding: 10px; font: 13px/1.5 sans-serif; background: #141c3c; color: #fff; }
+  body { width: 380px; margin: 0; padding: 10px; font: 13px/1.5 sans-serif; background: #141c3c; color: #fff; }
   h1 { font-size: 14px; margin: 0 0 6px; }
   #state { padding: 6px 8px; border-radius: 4px; background: #24305e; }
   #quest { margin: 4px 0 8px; color: #c8d2ff; min-height: 1.5em; }
@@ -14,13 +14,28 @@
   label { display: block; margin-top: 6px; color: #c8d2ff; }
   input[type=text], input[type=number] { width: 100%; box-sizing: border-box; padding: 4px; border: 1px solid #5b74c9; border-radius: 4px; background: #0d1330; color: #fff; }
   .nums { display: flex; gap: 6px; } .nums label { flex: 1; }
+  .hint { color: #8f9bd0; font-size: 11px; }
+  select { padding: 3px; border: 1px solid #5b74c9; border-radius: 4px; background: #0d1330; color: #fff; }
+  .item { display: flex; align-items: center; gap: 5px; margin-top: 3px; padding: 3px 4px; border-radius: 4px; background: #24305e; }
+  .item .no { flex: none; width: 16px; color: #8f9bd0; text-align: right; }
+  .item select, .item input[type=number] { flex: 1; width: auto; min-width: 0; padding: 3px; border: 1px solid #5b74c9; border-radius: 4px; background: #0d1330; color: #fff; }
+  .item .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item input[type=range] { flex: none; width: 80px; }
+  .item .lv { flex: none; width: 38px; }
+  .ico { flex: none; width: 22px; height: 22px; border-radius: 3px; }
+  button.mini { flex: none; width: 22px; padding: 2px 0; font-size: 11px; background: #c8d2ff; }
+  .grp { margin-top: 6px; font-weight: 700; color: #ffcf4d; }
+  .tiles { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+  .nums select { flex: 1; min-width: 0; }
+  #skillList button { flex: none; display: flex; align-items: center; gap: 4px; padding: 2px 6px 2px 2px; font-weight: 400; font-size: 11px; background: #c8d2ff; }
+  #skillList button.done { opacity: .5; }
   #error { color: #ff9c9c; min-height: 1.2em; }
   pre { margin: 8px 0 0; padding: 6px; height: 120px; overflow: auto; background: #0d1330; border-radius: 4px; white-space: pre-wrap; font: 12px/1.4 monospace; }
   details { margin-top: 8px; } summary { cursor: pointer; }
 </style>
 </head>
 <body>
-  <h1>Night Camp Quest Helper</h1>
+  <h1>Night Camp Quest Helper <small id="version" style="font-weight:400;color:#8f9bd0"></small></h1>
   <div id="state">กำลังตรวจ...</div>
   <div id="quest"></div>
   <div class="row">
@@ -33,8 +48,19 @@
     <label><input type="checkbox" id="autoEquip"> ใส่ชุดที่ดีกว่าให้</label>
     <label><input type="checkbox" id="sellCommon"> ตั้งขายของมีค่าทั่วไป (ของหายากเก็บไว้)</label>
     <label><input type="checkbox" id="autoPoints"> ลงสเตตัสและสกิลให้</label>
-    <label>ลำดับสเตตัส <input type="text" id="stats"></label>
-    <label>ลำดับอัปสกิล (รหัส:เลเวล) <input type="text" id="skills"></label>
+    <label>แผนสเตตัส (ทำทีละขั้นจากบนลงล่าง)</label>
+    <div id="statPlan"></div>
+    <div class="row" style="margin-top:4px"><button id="addStat" class="plain">+ เพิ่มขั้นสเตตัส</button></div>
+    <div class="hint">เว้นช่องตัวเลขว่าง = ลงจนชนเพดานของเลเวล · ตัวเลขนับจากค่าพื้นฐาน ไม่รวมโบนัสจากของสวมใส่</div>
+    <label>แผนอัปสกิล (ทำทีละขั้นจากบนลงล่าง)</label>
+    <div id="skillPlan"></div>
+    <div class="hint">กดสกิลด้านล่างเพื่อเพิ่มลงแผน แล้วเลื่อนแถบเลือกเลเวลเป้าหมาย สกิลเดียวกันใส่ได้หลายขั้น</div>
+    <div id="jobRow" hidden>
+      <label>เส้นทางอาชีพ (เลือกเพื่อดูสกิลของทั้งสายแล้ววางแผนล่วงหน้า)</label>
+      <div class="nums"><select id="job1"></select><select id="job2"></select><select id="job3"></select></div>
+    </div>
+    <div id="skillList"></div>
+    <div class="row" style="margin-top:4px"><button id="scan" class="plain">อ่านสกิลจากเกม (ทุกอาชีพ)</button></div>
     <div class="nums">
       <label>ยาแดงขั้นต่ำ <input type="number" id="minRedPotions" min="0" max="999"></label>
       <label>ตายได้กี่ครั้ง <input type="number" id="maxDeaths" min="1" max="99"></label>
@@ -52,7 +78,7 @@
     </div>
   </details>
   <pre id="log"></pre>
-  <div class="row" style="margin-top:8px"><button id="copy" class="plain">คัดลอก log</button></div>
+  <div class="row" style="margin-top:8px"><button id="copy" class="plain">คัดลอก log</button><button id="journal" class="plain">คัดลอกบันทึกย้อนหลัง</button></div>
   <script src="popup.js"></script>
 </body>
 </html>

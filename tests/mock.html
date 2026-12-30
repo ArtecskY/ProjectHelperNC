@@ -12,7 +12,11 @@
   <div class="wkr step"><div class="wkt"><button class="ghost wkb">พาไป</button><span id="q-name"></span></div>
     <div class="wks"><span id="q-time">กลางวันแล้ว · อีก 20 นาทีจะมืด</span> · <span id="q-step"></span></div></div>
   <button id="b-auto" class="ghost ay" data-a="autoT" title="ออโต้ฟาร์ม (Z)">AUTO</button>
-  <button data-a="autoS" aria-label="ตั้งค่า AUTO">ตั้งค่า</button><button data-a="I" title="กระเป๋า (I)">กระเป๋า</button>
+  <button id="b-enter" style="display:none" onclick="document.querySelector('#b-auto').dataset.a = 'autoT'; this.style.display = 'none'; window.entered = (window.entered || 0) + 1">เข้าเล่น</button>
+  <div style="display:none"><span data-cart="red"></span><input data-inp="cart:red"><span data-cgo="1"></span></div>
+  <div id="shop" style="display:none"><span data-cart="red" role="button" onclick="document.querySelector('#cart').style.display = ''">ใส่ตะกร้า</span>
+    <span id="cart" style="display:none"><input data-inp="cart:red" value="1"></span><span><span data-cgo="1" role="button" onclick="window.bought = +document.querySelector('#cart [data-inp]').value; G.potq = 0; G.stage = 'idle'; document.querySelector('#shop').style.display = 'none'; draw()">ยืนยันซื้อ</span></span></div>
+  <span id="bar"></span><div data-f="afs"></div><div data-f="xp">EXP 12.50%</div><div data-f="coins">9,234</div><div data-f="zone">ทุ่งทดสอบ</div><button data-a="autoS" aria-label="ตั้งค่า AUTO">ตั้งค่า</button><button data-a="I" title="กระเป๋า (I)">กระเป๋า</button>
   <div data-f="lvs"></div><div data-f="hpt">400 / 400</div><canvas data-f="map" width="272" height="272"></canvas><div id="auto-win"></div><div id="bag-win"></div>
   <div id="dialog"></div>
   <div id="windows"></div>
@@ -23,15 +27,25 @@ const G = { go: 0, talk: 0, done: 0, back: 0, bad: 0, clicks: 0, auto: false, st
   red: 50, gate: 0, deadly: false, dead: false, statPoints: 0, skillPoints: 0,
   stats: { str: 5, agi: 5, vit: 5, int: 5, dex: 30, luk: 5 }, bonus: { dex: 10 }, cap: 43.8, cost: k => G.stats[k] >= 30 ? 5 : 2,
   skills: { ar_bowmastery: [10, 10, 'ชำนาญธนู'], gale: [9, 10, 'ธนูพายุทะลวง'], ar_owl: [5, 10, 'ตาเหยี่ยว'], ar_concentrate: [0, 5, 'สมาธิเล็ง'], shower: [6, 10, 'ห่าฝนธนู'] },
-  open: '' };
+  open: '', gun: false, sel: '', armed: '', bar: ['gale', 'shower', 'ar_owl', 'ar_concentrate', '', '', '', ''] };
+G.skills.gs_triple = [5, 5, 'รัวค้อนปืน']; G.skills.gs_ricochet = [1, 1, 'กระสุนสะท้อน'];   // ตัวหลังไม่บอกในรายการว่าต้องถือปืน เหมือนเกมจริง
+const KEYS = ['q', 'e', 'r', 'f', '3', '4', '5', '6'];
+// ตารางอาชีพและสกิลแบบเดียวกับที่เกมจริงเก็บไว้ใน NC
+window.NC = { JOBS: { traveler: { name: 'นักเดินทาง', tier: 0, skills: [] }, archer: { name: 'นักธนู', tier: 1, skills: ['gale', 'shower', 'ghost'] }, knight: { name: 'อัศวิน', tier: 1, skills: ['bash'] } },
+  SKILLS: { gale: { name: 'ธนูพายุทะลวง', icon: 'sk_gale', max: 10, active: true }, shower: { name: 'ห่าฝนธนู', icon: 'sk_shower', max: 10, kind: 'active' }, bash: { name: 'ทุบ', icon: 'sk_bash', max: 7, kind: 'active' } },
+  ASSET_MANIFEST: { sk_bash: { src: 'assets/sk_bash.png' } } };
 
 function draw() {
   $('#b-stat').textContent = 'สเตตัส' + (G.statPoints ? ' +' + G.statPoints : '');
   $('#b-skill').textContent = 'สกิล' + (G.skillPoints ? ' +' + G.skillPoints : '');
   $('#b-red').setAttribute('aria-label', `ยาแดง ขนาดอัตโนมัติ · ยาแดงเล็ก 0 · ยาแดงกลาง ${G.red} · ยาแดงใหญ่ 0 · คลิกขวาเพื่อเปลี่ยน`);
   $('#b-auto').classList.toggle('on', G.auto);
+  $('[data-f=afs]').textContent = G.rest ? 'พักอีก 28 นาที แล้วกลับไปฟาร์มที่เดิม' : '';
+  // แถบสกิล: สกิลปืนใช้ได้เฉพาะตอนถือปืน สกิลธนูใช้ไม่ได้เมื่อถือปืน
+  $('#bar').innerHTML = KEYS.map((k, i) => { const id = G.bar[i], bad = id && /^gs_/.test(id) !== !!G.gun;
+    return `<button data-a="slot" aria-label="${id ? G.skills[id][2] + ' · ' + k.toUpperCase() + (bad ? ' · ใช้ไม่ได้กับอาวุธที่ถืออยู่' : '') : 'ช่องสกิล ' + k + ' ว่าง'}">${k}</button>`; }).join('');
   $('#q-name').textContent = 'เควสที่ ' + (G.done + 1);
-  $('#q-step').textContent = G.gate && !(G.hideGate && !G.questAuto) ? `มอนแรงเกินไป ฝึกให้ถึง Lv ${G.gate} ก่อน` : `ของเควส ${G.items}/${G.need}`;
+  $('#q-step').textContent = G.gate && !(G.hideGate && !G.questAuto) ? `มอนแรงเกินไป ฝึกให้ถึง Lv ${G.gate} ก่อน` : G.potq ? 'ขั้น 1: พกยาแดงไว้อย่างน้อย 20 ขวด (11/20)' : `ของเควส ${G.items}/${G.need}`;
   // วาดปุ่มใหม่เฉพาะตอนเปลี่ยนหน้า เหมือนเกมจริงที่ปุ่มเดิมยังอยู่หลังกด
   const say = { offer: ['รับเควส ▷'], turnin: ['ส่งเควส'], reward: ['รับรางวัล'] }[G.stage] || [];
   if ($('#dialog').dataset.stage !== G.stage) { $('#dialog').dataset.stage = G.stage;
@@ -41,8 +55,9 @@ function draw() {
     if (G.open === 'stat') w = '<div class="win"><div class="fr-page ws-stats"><div class="ws-base"><div>' + Object.keys(G.stats).map(k =>
       `<div class="sr" data-k="${k}"><span class="key">${k.toUpperCase()}</span><span class="v"></span><span class="gv"></span><span class="cs"></span><button class="ghost pl" data-plus="${k}" aria-label="เพิ่ม ${k}"></button></div>`).join('') +
       '</div><div class="ws-left"></div></div></div><div id="cap"></div></div>';
-    if (G.open === 'skill') w = Object.entries(G.skills).map(([id, [lv, max, name]]) =>
-      `<div class="sk" data-id="${id}"><span class="n">${name}</span><span class="lv"></span><button class="ghost p1" data-plus="${id}">+1</button></div>`).join('');
+    if (G.open === 'skill') w = '<div class="win">' + Object.entries(G.skills).map(([id, [lv, max, name]]) =>
+      `<div class="sk" data-id="${id}"><span class="n">${name}</span> <span class="lv"></span> ${/^gs_/.test(id) ? 'แอคทีฟ' + (G.gun || id === 'gs_ricochet' ? '' : ' ไม่มีผล · ต้องถือปืนพกคู่') : ''}<button class="ghost p1" data-plus="${id}">+1</button></div>`).join('') +
+      (G.sel ? `<button data-arm="${G.sel}">ใส่แถบสกิล</button>` : '') + KEYS.map((k, i) => `<span class="slot" data-key="${k}"><img width=5 height=5 src="assets/${G.bar[i] ? 'sk_' + G.bar[i] : 'ui_plus'}.png"></span>`).join('') + '</div>';
     $('#windows').innerHTML = w; }
   document.querySelectorAll('.sr').forEach(e => { const k = e.dataset.k;
     e.querySelector('.v').textContent = G.stats[k]; e.querySelector('.gv').textContent = G.bonus[k] ? '+' + G.bonus[k] : ''; e.querySelector('.cs').textContent = 'ใช้ ' + G.cost(k); });
@@ -89,9 +104,10 @@ Object.assign(G, { lv: 29, map: 'marsh2', page: 'home', pick: false, sell: {}, w
 const X = '<button data-sqb="close" aria-label="ปิด">x</button>';
 function drawAuto() {
   let h = '';
-  if (G.autoWin) { h = '<div class="win">ออโต้ฟาร์ม ' + X + '<button data-pg="farm">แมพและมอน</button><button data-pg="sfilter">ตัวกรองของ</button>';
+  if (G.autoWin) { h = '<div class="win">ออโต้ฟาร์ม ' + X + '<button data-pg="farm">แมพและมอน</button><button data-pg="sfilter">ตัวกรองของ</button><button data-pg="fall">ตายแล้วกลับ</button>';
     if (G.page === 'farm') { h += `<span data-ap="farmfav" data-ap-v="${G.map}">*</span><span data-ap="farmpick" data-ap-v="main">เลือกเอง</span><span data-ap="farmmap" data-ap-v="woods" data-ap-for="main">ป่าเห็ดเรืองแสง</span>`;
       if (G.pick) h += '<span data-ap="mapf" data-ap-v="go">ไปได้ตอนนี้</span>' + Object.entries(G.maps).map(([k, t]) => `<div data-ap="farmmap" data-ap-v="${k}">${t}</div>`).join(''); }
+    if (G.page === 'fall') h += '<b data-ap="fallcancel">ยกเลิก</b>';
     if (G.page === 'sfilter') { h += '<b data-ap="ftab" data-ap-v="mats">วัตถุดิบ</b>';
       if (G.mat) h += '<b data-ap="fscope" data-ap-v="bag">ในกระเป๋า</b>' + Object.entries(G.mats).map(([k, t]) => `<div><p>${t}</p><span><i data-ap="fate" data-ap-id="${k}" data-ap-v="sell" class="${G.sell[k] ? 'on' : ''}">ขาย</i><i data-ap="fate" data-ap-id="${k}" data-ap-v="keep">เก็บ</i></span></div>`).join(''); }
     h += `<button class="aw-go ${G.auto ? 'stop' : 'start'}" id="farm">เริ่มฟาร์ม</button></div>`; }
@@ -100,17 +116,22 @@ function drawAuto() {
     `<button class="sl" data-k="${k}" aria-label="เสื้อ${k} คะแนนชิ้น 5"><img width=5 height=5 src="assets/kui/wc_${k === 'good' ? 'up' : 'down'}.png"></button>`).join('') + '</div>' +
     (G.tip ? `<div class="win"><p>เสื้อ${G.tip} ดีกว่าที่ใส่อยู่</p>${X}<button data-wear="${G.tip}">สวมใส่</button></div>` : '') : '';
 }
+document.addEventListener('contextmenu', e => { const k = e.target.closest('[data-key]'); if (!k) return; G.bar[KEYS.indexOf(k.dataset.key)] = ''; $('#windows').dataset.open = '~'; draw(); }, true);
 let down = false;
 document.addEventListener('pointerdown', e => { down = !!e.target.closest('[data-sqb]'); }, true);
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-a],[data-ap],[data-pg],[data-sqb],[data-k],[data-wear],#farm'); if (!t) return;
+  const t = e.target.closest('[data-arm],[data-key],.sk,[data-a],[data-ap],[data-pg],[data-sqb],[data-k],[data-wear],#farm'); if (!t) return;
   const d = t.dataset;
+  if (d.arm || d.key || t.classList.contains('sk')) {
+    if (d.arm) G.armed = d.arm; else if (d.key) { if (G.armed) G.bar[KEYS.indexOf(d.key)] = G.armed; G.armed = ''; } else G.sel = d.id;
+    $('#windows').dataset.open = '~'; draw(); return; }
   if (d.sqb) { if (!down) return; down = false; const w = t.closest('.win').innerText; if (/^ออโต้/.test(w)) G.autoWin = G.pick = false; else if (/^กระเป๋า/.test(w)) { G.bag = false; G.tip = ''; } else G.tip = ''; }
   else if (d.a === 'autoS') G.autoWin = !G.autoWin;
   else if (d.a === 'I') G.bag = !G.bag;
   else if (d.pg) G.page = d.pg;
   else if (d.ap === 'farmpick') G.pick = !G.pick;
   else if (d.ap === 'farmmap') G.map = d.apV;
+  else if (d.ap === 'fallcancel') { G.rest = false; G.auto = false; }
   else if (d.ap === 'ftab') G.mat = true;
   else if (d.ap === 'fate') G.sell[d.apId] = d.apV === 'sell';
   else if (t.id === 'farm') G.auto = !G.auto;

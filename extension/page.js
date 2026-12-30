@@ -12,7 +12,9 @@
   function configure(c) {
     const cfg = H().config;
     if (!c || typeof c !== 'object') return;
-    if (Array.isArray(c.statOrder)) cfg.statOrder = c.statOrder.filter(k => STATS.includes(k));
+    // ขั้นของแผนสเตตัส: 'dex' (ลงจนชนเพดาน) หรือ ['dex', 50] (ลงจนค่าพื้นฐานถึง 50)
+    if (Array.isArray(c.statOrder)) cfg.statOrder = c.statOrder.filter(k => STATS.includes(k) ||
+      (Array.isArray(k) && STATS.includes(k[0]) && Number.isInteger(k[1]) && k[1] > 0 && k[1] <= 999));
     if (Array.isArray(c.skillOrder)) cfg.skillOrder = c.skillOrder
       .filter(s => Array.isArray(s) && /^[A-Za-z0-9_]+$/.test(s[0]) && Number.isInteger(s[1]) && s[1] > 0 && s[1] <= 20);
     for (const k of ['autoPoints', 'autopilot', 'autoEquip', 'sellCommon']) if (typeof c[k] === 'boolean') cfg[k] = c[k];
@@ -24,12 +26,13 @@
     cfg.stuckMinutes = int(c.stuckMinutes, 1, 600, cfg.stuckMinutes);
   }
 
-  function status() {
+  function status(full) {
     const h = H();
     if (!h) return { loaded: false };
+    if (full) return { loaded: true, journal: h.journal };
     const s = h.status(), gate = h.logic.gateLevel(s.quest || "");
     return { loaded: true, running: s.running, auto: s.auto, red: s.red, quest: s.quest, deaths: s.deaths,
-      mode: s.mode, map: s.mapName, level: s.level, version: h.version,
+      mode: s.mode, map: s.mapName, level: s.level, version: h.version, skills: h.skills,
       kite: window.__ncKite && { mode: window.__ncKite.config.mode, ...window.__ncKite.stats },
       gate, history: h.history.slice(-200) };
   }
@@ -43,7 +46,10 @@
       if (m.cmd === 'resume') { configure(m.config); h.resume(); }
       if (m.cmd === 'start') { configure(m.config); h.start(); }
       if (m.cmd === 'stop') h.stop('หยุดจากหน้าต่างส่วนขยาย');
+      if (m.cmd === 'skills') void h.scanSkills();      // เปิดหน้าต่างสกิลอ่านรายชื่อ ผลไปกับ status รอบถัดไป
     }
-    window.postMessage({ from: 'nc-page', id: m.id, status: status() }, location.origin);
+    const s = status(m.cmd === 'journal');
+    if (m.cmd === 'skills' && h) s.catalog = h.catalog();      // สกิลทุกอาชีพ ส่งเฉพาะตอนขอเพราะก้อนใหญ่
+    window.postMessage({ from: 'nc-page', id: m.id, status: s }, location.origin);
   }, { signal: life.signal });
 })();

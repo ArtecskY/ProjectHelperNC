@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Night Camp Quest Helper
 // @namespace    nightcamp-quest-helper
-// @version      2.2.0
+// @version      2.3.12
 // @description  ช่วยกดบทสนทนา รับ/ส่งเควส เดินเควส และลงแต้ม โดยใช้ AUTO ของเกม
 // @match        https://play.nightcamp.app/*
 // @run-at       document-idle
@@ -21,7 +21,7 @@
     minRedPotions: 20,      // ยาแดงต่ำกว่านี้ให้หยุดและแจ้ง
     maxDeaths: 2,           // ตายครบกี่ครั้งให้หยุด
     stuckMinutes: 10,       // เควสไม่ขยับกี่นาทีให้หยุด (ไม่นับเควสที่รอกลางวัน/กลางคืน)
-    statOrder: ['dex', 'agi', 'luk', 'vit'],   // ลงตัวแรกที่ยังไม่ชนเพดานของเลเวล
+    statOrder: ['dex', 'agi', 'luk', 'vit'],   // แผนสเตตัส ทำทีละขั้น: 'dex' = ลงจนชนเพดานของเลเวล, ['dex', 50] = ลงจนค่าพื้นฐานถึง 50 แล้วไปขั้นถัดไป
     skillOrder: [           // [รหัสสกิล, เลเวลเป้าหมาย] ค่าตั้งต้นสำหรับนักธนู
       ['ar_bowmastery', 10], ['gale', 10], ['ar_owl', 10],
       ['ar_concentrate', 5], ['shower', 10],
@@ -30,12 +30,14 @@
       ['gs_mastery', 10], ['gs_rapid', 10], ['gs_eye', 5], ['gs_stars', 5],
       ['ar_doubleshot', 10], ['double', 10], ['starshot', 5],
     ],
+    barOrder: ['gs_triple', 'gs_ricochet', 'gs_stars'],   // สกิลที่อยากให้อยู่บนแถบ วางเองเมื่อใช้กับอาวุธที่ถือได้
     autopilot: false,       // true = ไม่หยุดเมื่อเควสติด แต่สลับไปฟาร์มเก็บเลเวลแล้วกลับมาลองเควสใหม่ (ต้องมี AUTO Premium)
     autoEquip: true,        // ใส่ชุดที่เกมขึ้นว่าดีกว่า
     sellCommon: true,       // ตั้งให้ AUTO ขายของมีค่าทั่วไป
     sellMaxPrice: 100,      // ขายเฉพาะชนิดที่ราคาต่อชิ้นไม่เกินนี้ ของหายากเก็บไว้
     mapMargin: 5,           // เลเวลเราต้องสูงกว่าเลเวลต่ำสุดของแมพอย่างน้อยเท่านี้
     mapAhead: -2,           // เลเวลกลางของแมพต้องต่ำกว่าเราอย่างน้อย 2 (ค่าลบ = ต่ำกว่า) แมพช่วงกว้างมีมอนเก่งปน
+    lowCoins: 1500,         // เหรียญต่ำกว่านี้ให้ฟาร์มแมพที่ง่ายลง (ใช้ยาน้อยกว่า) จนเหรียญกลับมาเกิน 3 เท่าของค่านี้
     maxWalkMaps: 2,         // แมพที่วาร์ปไม่ได้ ยอมเดินผ่านไม่เกินกี่แมพ
     farmDeaths: 3,          // ตายครบใน 20 นาที ให้ย้ายแมพ
     retryQuestMinutes: 45,  // เควสติดแล้วฟาร์มกี่นาทีจึงลองใหม่ (หรือเลเวลขึ้น)
@@ -96,36 +98,67 @@
   const addStats = () => withWindow('สเตตัส', '.ws-stats', async page => {
     const read = k => {
       const row = page.querySelector(`.sr[data-k="${k}"]`);
-      return { total: num(text(row?.querySelector('.v'))) + (num(text(row?.querySelector('.gv'))) || 0),
+      const base = num(text(row?.querySelector('.v')));
+      return { base, total: base + (num(text(row?.querySelector('.gv'))) || 0),
         cost: num(text(row?.querySelector('.cs'))), plus: row?.querySelector('[data-plus]') };
     };
     const left = () => num(text(page.querySelector('.ws-left')));
     const cap = num((/เพดานสเตตัส[^:]*:\s*([\d.]+)/.exec(text(page.closest('.win') || page)) || [])[1]);
     const added = [];
-    for (const k of CONFIG.statOrder) {
+    for (const step of CONFIG.statOrder) {
+      const [k, target = Infinity] = [].concat(step);
       let n = 0, capped = false;
       for (; n < 30 && state.running; n++) {
         const s = read(k), had = left();
-        if (!s.plus || Number.isNaN(s.cost) || (cap && s.total >= cap)) { capped = true; break; }
+        if (!s.plus || Number.isNaN(s.cost) || (cap && s.total >= cap) || s.base >= target) { capped = true; break; }   // ถึงเป้าหรือชนเพดาน ไปขั้นถัดไป
         if (!(had >= s.cost)) break;
         s.plus.click(); await sleep(400);
         if (left() === had) break;
       }
       if (n) added.push(`${k.toUpperCase()} +${n}`);
-      if (!capped) break;        // ตัวนี้ยังไม่ชนเพดาน เก็บแต้มที่เหลือไว้ให้ตัวนี้ ไม่ข้ามไปตัวรอง
+      if (!capped) break;        // ขั้นนี้ยังไม่ถึงเป้า เก็บแต้มที่เหลือไว้ให้ขั้นนี้ ไม่ข้ามไปขั้นถัดไป
     }
     if (added.length) log(`ลงสเตตัส ${added.join(' ')}`);
     return true;
   });
 
-  const addSkills = () => withWindow('สกิล (K)', '.sk', async () => {
-    const level = id => num((/Lv\s*(\d+)/.exec(text(document.querySelector(`.sk[data-id="${id}"] .lv`))) || [])[1]);
-    // หน้าต่างแสดงทีละอาชีพ จึงต้องจดว่าสกิลไหนอยู่แท็บไหน
+  // สกิลที่เคยเห็นในหน้าต่างสกิลของตัวละครนี้ {รหัส: [ชื่อ, เลเวล, เลเวลสูงสุด, รูป]} ให้หน้าตั้งค่าโชว์ชื่อและรูปแทนรหัส
+  const SKILLS = 'ncSkills';
+  const skills = (() => { try { return JSON.parse(localStorage.getItem(SKILLS)) || {}; } catch { return {}; } })();
+  const readSkills = () => {
+    const sample = document.querySelector('img[src*="sk_"]')?.src;     // แถวที่ไม่มีรูปของตัวเอง เดาที่อยู่รูปจากรูปสกิลอื่นบนจอ
+    for (const e of document.querySelectorAll('.sk[data-id]')) {
+      const id = e.dataset.id, m = /Lv\s*(\d+)(?:\s*\/\s*(\d+))?/.exec(text(e.querySelector('.lv'))) || [];
+      const pic = e.querySelector('img[src*="sk_"]')?.src || (sample ? sample.replace(/sk_[A-Za-z0-9_]+(?=\.)/, 'sk_' + id) : skills[id]?.[3] || '');
+      skills[id] = [text(e.querySelector('.n')) || id, +m[1] || 0, +m[2] || 0, pic];
+    }
+    try { localStorage.setItem(SKILLS, JSON.stringify(skills)); } catch { /* เต็มก็ข้าม */ }
+  };
+  // หน้าต่างแสดงทีละอาชีพ จึงต้องจดว่าสกิลไหนอยู่แท็บไหน
+  async function skillTabs() {
     const win = document.querySelector('.sk').closest('.win') || document, where = {};
     const tabs = [...win.querySelectorAll('[data-tab]')].map(t => t.dataset.tab).filter(t => t !== 'jobs' && t !== 'shared');
     const open = async t => { win.querySelector(`[data-tab="${t}"]`)?.click(); await sleep(350); };
-    for (const t of tabs) { await open(t); for (const e of document.querySelectorAll('.sk[data-id]')) where[e.dataset.id] = t; }
-    for (const [id, target] of CONFIG.skillOrder) {
+    for (const t of tabs) { await open(t); for (const e of document.querySelectorAll('.sk[data-id]')) where[e.dataset.id] = t; readSkills(); }
+    readSkills();
+    return { tabs, open, where };
+  }
+  // สกิลทุกอาชีพจากตารางของเกม (NC.JOBS, NC.SKILLS) อ่านอย่างเดียว CM อนุญาตให้อ่านข้อมูลภายในเมื่อ 30 ธ.ค. 2026
+  // คืน [{ id, name, tier, from, skills: [[รหัส, ชื่อ, เลเวลสูงสุด, รูป, ชนิด]] }] เกมเปลี่ยนโครงสร้างเมื่อไรได้รายการว่าง
+  function catalog() {
+    try {
+      const { JOBS, SKILLS, ASSET_MANIFEST: art = {} } = window.NC;
+      return Object.entries(JOBS).filter(([, j]) => j.skills?.length).map(([id, j]) => ({ id, name: String(j.name || id), tier: +j.tier || 0, from: j.from || '',
+        skills: j.skills.filter(s => SKILLS[s]).map(s => { const k = SKILLS[s], a = art[k.icon];
+          return [s, String(k.name || s), +k.max || 0, a?.src ? new URL(a.src, document.baseURI).href : '', k.kind || (k.active ? 'active' : 'passive')]; }) }));
+    } catch { return []; }
+  }
+  const scanSkills = () => withWindow('สกิล (K)', '.sk', async () => { await skillTabs(); return true; });
+
+  const addSkills = () => withWindow('สกิล (K)', '.sk', async () => {
+    const level = id => num((/Lv\s*(\d+)/.exec(text(document.querySelector(`.sk[data-id="${id}"] .lv`))) || [])[1]);
+    const { tabs, open, where } = await skillTabs();
+    learn: for (const [id, target] of CONFIG.skillOrder) {
       if (tabs.length) { if (!where[id]) continue; if (!document.querySelector(`.sk[data-id="${id}"]`)) await open(where[id]); }
       for (let i = 0; i < 10 && state.running; i++) {
         const before = level(id), plus = document.querySelector(`.sk [data-plus="${id}"]`);
@@ -133,11 +166,45 @@
         plus.click(); await sleep(350);
         if (level(id) === before) break;
         log(`อัปสกิล ${text(document.querySelector(`.sk[data-id="${id}"] .n`))} เป็น Lv ${level(id)}`);
-        if (!badge('สกิล (K)')) return true;
+        if (!badge('สกิล (K)')) break learn;
       }
     }
+    readSkills();
+    await placeSkills(open, where);
     return true;
   });
+
+  // แถบสกิล: วางสกิลใน barOrder ลงช่องที่ว่าง หรือช่องที่สกิลเดิมใช้กับอาวุธที่ถือไม่ได้ (เช่นสกิลธนูหลังเปลี่ยนเป็นปืน)
+  const KEYS = ['q', 'e', 'r', 'f', '3', '4', '5', '6'];
+  const slots = () => [...document.querySelectorAll('button[data-a="slot"]')].slice(0, 8).map(b => b.getAttribute('aria-label') || '');
+  async function placeSkills(open, where) {
+    const win = () => document.querySelector('.sk')?.closest('.win') || document;
+    const on = id => win().querySelector(`[data-key] img[src*="sk_${id}."]`);
+    if (!win().querySelector('[data-key]')) return;
+    for (const id of CONFIG.barOrder) {
+      if (on(id)) continue;
+      const i = slots().findIndex(l => /ว่าง|ใช้ไม่ได้/.test(l));
+      if (i < 0) break;
+      if (where[id] && !document.querySelector(`.sk[data-id="${id}"]`)) await open(where[id]);
+      const row = document.querySelector(`.sk[data-id="${id}"]`), t = text(row);
+      if (!row || !/แอคทีฟ|ท่าใหญ่/.test(t) || /ไม่มีผล|ต้องเรียน|Lv 0 \//.test(t)) continue;   // ยังไม่ได้เรียน หรือยังไม่ได้ถืออาวุธของสกิลนี้
+      const name = text(row.querySelector('.n')) || id;
+      row.click();
+      const arm = await waitFor(() => win().querySelector(`[data-arm="${id}"]`), 1500);
+      if (!arm) continue;
+      arm.click(); await sleep(400);
+      win().querySelector(`[data-key="${KEYS[i]}"]`)?.click(); await sleep(600);
+      if (!on(id)) break;
+      if (/ใช้ไม่ได้/.test(slots()[i])) {       // บางสกิลไม่บอกในรายการว่าต้องถืออาวุธอะไร วางแล้วใช้ไม่ได้ก็เอาออก (คลิกขวา)
+        const s = win().querySelector(`[data-key="${KEYS[i]}"]`);
+        for (const e of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'contextmenu'])
+          s.dispatchEvent(new (e[0] === 'p' ? PointerEvent : MouseEvent)(e, { bubbles: true, cancelable: true, view: window, button: 2, buttons: 2 }));
+        await sleep(500);
+        continue;
+      }
+      log(`วางสกิล ${name} ที่ช่อง ${KEYS[i].toUpperCase()}`);
+    }
+  }
 
   // ---------- ฟาร์มเอง (autopilot) ----------
   const wins = () => [...document.querySelectorAll('.win')].filter(visible);
@@ -169,10 +236,10 @@
     return { id, name: head.replace(/\s*\d+\s*(แมพ)?$/, ''), min: +lv[1], max: +lv[2], walk: walk ? +walk[1] : 0,
       reachable: !!walk || /\s\d+$/.test(head), dungeon: /ดันเจี้ยน/.test(t) };
   }
-  function chooseMap(maps, level, current, banned = {}, now = Date.now()) {
+  function chooseMap(maps, level, current, banned = {}, now = Date.now(), ahead = CONFIG.mapAhead) {
     const score = m => (m.min + m.max) / 2 - m.walk;
     const ok = maps.filter(m => m && m.reachable && !m.dungeon && m.walk <= CONFIG.maxWalkMaps &&
-      level >= m.min + CONFIG.mapMargin && (m.min + m.max) / 2 <= level + CONFIG.mapAhead && !(banned[m.id] > now));
+      level >= m.min + CONFIG.mapMargin && (m.min + m.max) / 2 <= level + ahead && !(banned[m.id] > now));
     const best = ok.sort((a, b) => score(b) - score(a))[0], cur = ok.find(m => m.id === current);
     return cur && best && score(best) < score(cur) + 2 ? cur : best || null;   // ต่างกันนิดเดียวไม่ต้องย้าย
   }
@@ -187,7 +254,10 @@
     const seen = new Map();
     for (const e of rows) { const m = parseMap(e.dataset.apV, text(e)); if (m) seen.set(m.id, m); }
     const current = autoWin().querySelector('[data-ap="farmfav"]')?.dataset.apV || state.map;
-    const pick = chooseMap([...seen.values()], myLevel(), current, state.banned);
+    for (const [id, lv] of Object.entries(state.banLv)) if (myLevel() >= lv) { delete state.banLv[id]; delete state.banned[id]; }
+    const coins = num(F('coins')), poor = coins < CONFIG.lowCoins || (state.poor && coins < CONFIG.lowCoins * 3);   // ค่ายามากกว่าของที่ขายได้ ต้องถอยไปแมพง่าย
+    if (poor !== state.poor && !Number.isNaN(coins)) { state.poor = poor; log(poor ? `เหรียญเหลือ ${coins} ฟาร์มแมพง่ายลงเพื่อประหยัดยา` : `เหรียญกลับมา ${coins} ฟาร์มแมพปกติ`); }
+    const pick = chooseMap([...seen.values()], myLevel(), current, state.banned, Date.now(), CONFIG.mapAhead - (state.poor ? 4 : 0));
     if (!pick) { log('ไม่พบแมพที่เหมาะ ใช้แมพเดิม'); state.map = current; }
     else {
       if (pick.id !== current) {
@@ -263,6 +333,9 @@
     Object.assign(state, { mode: 'quest', needGo: true, lastGo: 0, deaths: 0, seen: '', seenAt: Date.now() });
     log('กลับไปทำเควส'); save(); paint();
   }
+  // สิ่งที่อยู่บนจอตอนติด: ข้อความในหน้าต่างที่เปิดอยู่และปุ่มที่กดได้ จดไว้ดูย้อนหลังว่าติดคำถามหรือร้านไหน
+  const screen = () => [...wins().map(w => text(w).slice(0, 300)), 'เควส: ' + questText(),
+    'ปุ่ม: ' + buttons().filter(b => !b.dataset.a).map(text).filter(t => t && t.length < 40).slice(0, 25).join(' | ')].join(' ## ').slice(0, 1200);
   const lowRed = () => { const red = redPotions(); return red !== null && red < Math.max(CONFIG.minRedPotions, 5); };
 
   async function farmTick() {
@@ -274,13 +347,23 @@
         state.recent = [...state.recent, now].filter(t => now - t < 20 * 60000);
         log(`ตายตอนฟาร์ม ${state.recent.length} ครั้งใน 20 นาที`);
         if (state.recent.length >= CONFIG.farmDeaths && state.map) {
-          state.banned[state.map] = now + 3 * 3600000; state.recent = []; state.lastUpkeep = 0;
-          log(`${state.mapName || state.map} ยากไป พักแมพนี้ 3 ชั่วโมง`); save();
+          const until = (myLevel() || state.level || 0) + 2;     // กลับไปตอนเลเวลเท่าเดิมก็ตายซ้ำ รอให้เก่งขึ้นก่อน
+          state.banned[state.map] = now + 24 * 3600000; state.banLv[state.map] = until; state.bannedAt = now; state.recent = []; state.lastUpkeep = 0;
+          log(`${state.mapName || state.map} ยากไป พักแมพนี้จนถึง Lv ${until}`); save();
         }
       } else if (now - state.deadAt > (autoOn() ? 60000 : 3000)) { deathButton().click(); state.deadAt = now; }
       return;
     }
     state.deadSeen = false;
+
+    // ตายบ่อย AUTO ของเกมจะพักที่ค่ายครึ่งชั่วโมงแล้วกลับไปแมพเดิม ถ้าเราเพิ่งย้ายแมพหนีแล้ว ไม่ต้องรอ ไปแมพใหม่เลย
+    if (/พักอีก\s*\d+\s*นาที/.test(F('afs')) && now - state.bannedAt < 40 * 60000 && now - state.restAt > 120000) {
+      state.restAt = now;
+      await inAuto(async tap => await tap('[data-pg="fall"]') && tap('[data-ap="fallcancel"]', 1200));
+      Object.assign(state, { lastUpkeep: 0, offAt: 0 });
+      log('ข้ามการพักหลังตาย ไปแมพใหม่เลย');
+      return;
+    }
 
     await spendPoints();
     const level = myLevel();
@@ -295,27 +378,73 @@
       if (idle) await farmMap();            // ให้ตัวละครสู้และดื่มยาก่อน แล้วค่อยเปิดหน้าต่างอื่น
       if (CONFIG.autoEquip) await equipBetter();
       if (CONFIG.sellCommon) await sellRules();
+      const bar = slots().join('|');        // เปลี่ยนอาวุธแล้วสกิลบนแถบใช้ไม่ได้ ให้ลองวางใหม่หนึ่งครั้งต่อสภาพแถบ
+      if (/ใช้ไม่ได้/.test(bar) && bar !== state.bar) { await addSkills(); state.bar = slots().join('|'); }
       if (state.running && !idle) await farmMap();
       save();
     }
 
     const gate = Math.max(gateLevel(questText()), state.gate);   // เกมซ่อนข้อความเลเวลเมื่อออกจากโหมดเควส จึงต้องจำไว้
-    if (questText() && !lowRed() && level >= gate && (now > state.questAt || (state.questLevel && level >= state.questLevel))) toQuest();
+    // กลับไปเควสเมื่อเติมยาได้เต็มจริงและมีเหรียญพอ ไม่งั้นจะวิ่งไปกลับเมืองทุกสองนาทีจนเหรียญหมด
+    const stocked = !state.poor && (redPotions() ?? 999) >= Math.max(CONFIG.minRedPotions * 3, 60);
+    if (questText() && stocked && level >= gate && (now > state.questAt || (state.questLevel && level >= state.questLevel))) toQuest();
   }
 
   // ---------- วงจรหลัก ----------
   const KEY = 'ncQuestHelper';
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ on: state.running, mode: state.mode, questAt: state.questAt,
-    questLevel: state.questLevel, gate: state.gate, banned: state.banned, map: state.map, mapName: state.mapName })); } catch { /* เก็บไม่ได้ก็ทำงานต่อ */ } };
+  // ตัวที่ถูกรุ่นใหม่แทนที่แล้ว (dead) ห้ามบันทึก งานที่ค้างอยู่ของมันจะเขียนทับสถานะของตัวใหม่ว่าหยุด
+  const save = () => { if (state.dead) return; try { localStorage.setItem(KEY, JSON.stringify({ on: state.running, mode: state.mode, questAt: state.questAt,
+    questLevel: state.questLevel, fails: state.fails, failQ: state.failQ, gate: state.gate, banned: state.banned, banLv: state.banLv, map: state.map, mapName: state.mapName })); } catch { /* เก็บไม่ได้ก็ทำงานต่อ */ } };
   const saved = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
   const state = { running: false, run: 0, deaths: 0, lastGo: 0, needGo: false, lastPoints: 0, seen: '', seenAt: 0, badge: '',
-    mode: 'quest', questAt: 0, questLevel: 0, banned: {}, map: '', mapName: '', recent: [], lastUpkeep: 0, offAt: 0, level: 0, deadSeen: false, deadAt: 0, restart: false, gate: 0 };
+    mode: 'quest', questAt: 0, questLevel: 0, banned: {}, banLv: {}, poor: false, fails: 0, failQ: '', buyAt: 0, enterAt: 0, map: '', mapName: '', bar: '', lastNote: 0, bannedAt: 0, restAt: 0, recent: [], lastUpkeep: 0, offAt: 0, level: 0, deadSeen: false, deadAt: 0, restart: false, gate: 0 };
   // autopilot สลับไปฟาร์ม ถ้าปิดอยู่ให้หยุดแบบเดิม
   const blocked = why => CONFIG.autopilot ? toFarm(why) : stop(why);
 
+  // เควสแบบ "พกยาแดงไว้อย่างน้อย 20 ขวด (11/20)": AUTO เควสของเกมเปิดร้านให้แล้วรอคนกดซื้อ ซื้อเท่าที่ขาดด้วยเหรียญ
+  async function buyForQuest(q) {
+    // เกมมีร้านสองชุดใน DOM ชุดหนึ่งซ่อนอยู่ ต้องเลือกตัวที่มองเห็นเสมอ
+    const one = sel => [...document.querySelectorAll(sel)].find(visible);
+    const m = q.match(/พกยาแดง.{0,20}?(\d+)\s*ขวด\s*\((\d+)\/\d+\)/);
+    if (!m || !one('[data-cgo]') || Date.now() - state.buyAt < 20000) return false;
+    const need = Math.max(1, m[1] - m[2]), add = one('[data-cart="red"]');
+    if (!add) return false;
+    state.buyAt = Date.now();
+    add.click(); await sleep(400);
+    const box = one('[data-inp="cart:red"]');
+    if (!box) return false;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, String(need));
+    box.dispatchEvent(new Event('input', { bubbles: true })); box.dispatchEvent(new Event('change', { bubbles: true }));
+    await sleep(400);
+    if (one('[data-inp="cart:red"]')?.value !== String(need)) return false;
+    one('[data-cgo]').click();
+    log(`ซื้อยาแดง ${need} ขวดตามเควส`);
+    await sleep(800);
+    return true;
+  }
+  // จำว่าเควสขยับล่าสุดเมื่อไหร่ข้ามการโหลดสคริปต์ใหม่ ไม่งั้นการอัปเดตรุ่นจะรีเซ็ตตัวจับเวลาเควสค้าง แล้วยืนนิ่งจนเกมเตะออก
+  const SEEN = 'ncSeen';
+  const keepSeen = () => { try { localStorage.setItem(SEEN, JSON.stringify({ seen: state.seen, at: state.seenAt })); } catch { /* เต็มก็ข้าม */ } };
+  // แพ้เควสเดิมซ้ำ (เช่น บอสเนื้อเรื่อง): รอนานขึ้นทุกรอบ ไม่งั้นจะเดินไปตายสองครั้งทุกเลเวล เสีย EXP ฟรี
+  function giveUp() {
+    const name = questText().split(' ')[0];
+    state.fails = state.failQ === name ? state.fails + 1 : 1; state.failQ = name;
+    blocked('ตายครบกำหนด ต้องเติมยาหรือเพิ่มเลเวล');
+    if (!CONFIG.autopilot || state.fails < 2) return;
+    state.questLevel = (myLevel() || 0) + Math.min(state.fails, 4);
+    state.questAt = Date.now() + CONFIG.retryQuestMinutes * 60000 * 2 ** Math.min(state.fails - 1, 4);
+    log(`แพ้เควสนี้ ${state.fails} รอบแล้ว จะลองใหม่ตอน Lv ${state.questLevel}`); save();
+  }
   async function tick() {
     if (humanCheck()) return stop('มีหน้าตรวจว่าเป็นมนุษย์ กรุณาทำเอง');
-    if (!document.querySelector('button[data-a="autoT"]') && !byLabel('ออโต้ฟาร์ม')) { state.seenAt = Date.now(); return; }  // ยังไม่เข้าเกม
+    if (!document.querySelector('button[data-a="autoT"]') && !byLabel('ออโต้ฟาร์ม')) {      // ยังไม่เข้าเกม
+      state.seenAt = Date.now();
+      // เกมพากลับหน้าเลือกตัวละคร (เช่น ยืนนิ่งในแคมป์เกิน 15 นาที) หน้านั้นบอกให้กดเข้าเล่นใหม่ได้เลย
+      const enter = [...document.querySelectorAll('button')].find(b => text(b) === 'เข้าเล่น' && visible(b));
+      if (enter && CONFIG.autopilot && Date.now() - state.enterAt > 5 * 60000) { state.enterAt = Date.now(); log('หลุดไปหน้าเลือกตัวละคร กดเข้าเล่นใหม่'); enter.click(); }
+      return;
+    }
+    if (Date.now() - state.lastNote > 60000) { state.lastNote = Date.now(); note(); }
     if (state.mode === 'farm' && CONFIG.autopilot) {
       const talk = buttons().find(b => TALK.test(text(b)));
       if (talk) { talk.click(); return; }
@@ -329,12 +458,13 @@
       state.needGo = true;
       log(`หมดแรง ครั้งที่ ${state.deaths} กลับค่าย`);
       await sleep(5000);
-      if (state.deaths >= CONFIG.maxDeaths) return blocked('ตายครบกำหนด ต้องเติมยาหรือเพิ่มเลเวล');
+      if (state.deaths >= CONFIG.maxDeaths) return giveUp();
       return;
     }
 
     const talk = buttons().find(b => TALK.test(text(b)));
     if (talk) { log(`กด ${text(talk)}`); talk.click(); return; }
+    if (autoWin()) await closeWin(autoWin());      // เกมเปิดสรุป AUTO ค้างไว้หลังสลับจากฟาร์มหรือหลังตาย โหมดเควสไม่ได้ใช้หน้าต่างนี้
 
     const red = redPotions();
     if (CONFIG.autopilot && lowRed()) return toFarm(`ยาแดงเหลือ ${red} ขวด`, false);
@@ -342,8 +472,9 @@
 
     const q = questText(), gate = gateLevel(q);
     if (CONFIG.autopilot && gate > myLevel()) return toFarm(`เควสรอ Lv ${gate}`, false, gate);
-    if (progress(q) !== state.seen || waitingForTime(q)) { state.seen = progress(q); state.seenAt = Date.now(); }
-    else if (Date.now() - state.seenAt > CONFIG.stuckMinutes * 60000) return blocked('เควสไม่ขยับ อาจต้องทำเอง เช่น เลือกคำตอบหรือซื้อของ');
+    if (await buyForQuest(q)) return;
+    if (progress(q) !== state.seen || waitingForTime(q)) { state.seen = progress(q); state.seenAt = Date.now(); keepSeen(); }
+    else if (Date.now() - state.seenAt > CONFIG.stuckMinutes * 60000) { note('จอตอนเควสค้าง: ' + screen()); return blocked('เควสไม่ขยับ อาจต้องทำเอง เช่น เลือกคำตอบหรือซื้อของ'); }
 
     await spendPoints();
 
@@ -360,9 +491,10 @@
     if (state.running) return;
     const old = CONFIG.autopilot ? saved() : {};
     Object.assign(state, { mode: resume === true && old.mode === 'farm' ? 'farm' : 'quest', questAt: old.questAt || 0, questLevel: old.questLevel || 0, gate: old.gate || 0,
-      banned: old.banned || {}, map: old.map || '', mapName: old.mapName || '', recent: [], lastUpkeep: 0, offAt: 0, level: 0 });
+      fails: old.fails || 0, failQ: old.failQ || '', banned: old.banned || {}, banLv: old.banLv || {}, map: old.map || '', mapName: old.mapName || '', recent: [], lastUpkeep: 0, offAt: 0, level: 0 });
     const run = ++state.run;
     Object.assign(state, { running: true, needGo: true, lastGo: 0, deaths: 0, seen: '', seenAt: Date.now(), lastPoints: 0, badge: '' });
+    if (resume === true) try { const k = JSON.parse(localStorage.getItem(SEEN)) || {}; if (Date.now() - k.at < 15 * 60000) Object.assign(state, { seen: k.seen, seenAt: k.at }); } catch { /* ไม่มีก็เริ่มนับใหม่ */ }
     paint(); save(); log(resume === true ? 'ทำต่อจากเดิม' : 'เริ่มทำเควส');
     let errors = 0;
     while (state.running && run === state.run) {
@@ -381,7 +513,18 @@
   lines.style.cssText = 'margin-top:6px;white-space:pre-wrap';
   panel.append(toggle, lines);
   const history = [];
+  // สมุดบันทึกถาวร: ภาพรวมทุกนาทีและทุกเหตุการณ์ เก็บในเครื่อง ไม่หายเมื่อรีเฟรช ใช้ดูย้อนหลังว่าฟาร์มได้เท่าไรและติดตรงไหน
+  const JKEY = 'ncJournal', F = k => text(document.querySelector(`[data-f="${k}"]`));
+  const journal = (() => { try { return JSON.parse(localStorage.getItem(JKEY)) || []; } catch { return []; } })();
+  function note(ev) {
+    const hp = /([\d,]+)\s*\/\s*([\d,]+)/.exec(F('hpt'));
+    journal.push({ t: Date.now(), ev, lv: myLevel() || 0, xp: num(F('xp')), job: num(F('jxp')), hp: hp ? Math.round(num(hp[1]) / num(hp[2]) * 100) : null,
+      red: redPotions(), coins: num(F('coins')), zone: F('zone'), mode: state.mode, auto: autoOn() });
+    if (journal.length > 4000) journal.splice(0, journal.length - 4000);
+    try { localStorage.setItem(JKEY, JSON.stringify(journal)); } catch { /* เต็มก็ทำงานต่อ */ }
+  }
   function log(m) {
+    note(m);
     history.push(`${new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })} ${m}`);
     if (history.length > 200) history.shift();
     lines.textContent = history.slice(-4).join('\n');
@@ -400,12 +543,12 @@
   paint();
 
   window.__ncHelper = {
-    start, stop, config: CONFIG, history, version: '2.2.0',
+    start, stop, config: CONFIG, history, journal, skills, scanSkills, catalog, version: '2.3.12',
     resume() { if (!state.running && CONFIG.autopilot && saved().on) start(true); },
-    status: () => ({ ...state, auto: autoOn(), red: redPotions(), quest: questText(), level: myLevel() }),
+    screen, status: () => ({ ...state, auto: autoOn(), red: redPotions(), quest: questText(), level: myLevel() }),
     logic: { parseMap, chooseMap, gateLevel },
-    test: { addStats: () => { state.running = true; return addStats().finally(() => { state.running = false; }); },
+    test: { giveUp, addStats: () => { state.running = true; return addStats().finally(() => { state.running = false; }); },
             addSkills: () => { state.running = true; return addSkills().finally(() => { state.running = false; }); } },
-    destroy() { state.running = false; removeEventListener('keydown', onKey); panel.remove(); },
+    destroy() { state.running = false; state.dead = true; removeEventListener('keydown', onKey); panel.remove(); },
   };
 })();

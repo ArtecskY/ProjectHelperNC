@@ -21,10 +21,11 @@
   }
 
   chrome.runtime.onMessage.addListener((m, _sender, reply) => {
-    if (!m || !['status', 'start', 'stop', 'configure'].includes(m.cmd)) return;
+    if (!m || !['status', 'start', 'stop', 'configure', 'journal', 'skills'].includes(m.cmd)) return;
     ask(m.cmd, m.config).then(reply);
     return true;
   });
 
-  chrome.storage.local.get('config').then(({ config }) => ask('resume', config));   // โหลดหน้าใหม่แล้วทำต่อเองถ้าก่อนหน้านี้เปิดไว้
+  chrome.storage.local.get('config').then(({ config }) => ask('resume', config))   // โหลดหน้าใหม่แล้วทำต่อเองถ้าก่อนหน้านี้เปิดไว้
+    .then(() => chrome.runtime.sendMessage({ hello: true })).catch(() => {});       // บอก background ให้ใส่แพตช์จากเซิร์ฟเวอร์ (ถ้ามี)
 })();
