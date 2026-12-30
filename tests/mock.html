@@ -54,7 +54,7 @@ function draw() {
     let w = '';
     if (G.open === 'stat') w = '<div class="win"><div class="fr-page ws-stats"><div class="ws-base"><div>' + Object.keys(G.stats).map(k =>
       `<div class="sr" data-k="${k}"><span class="key">${k.toUpperCase()}</span><span class="v"></span><span class="gv"></span><span class="cs"></span><button class="ghost pl" data-plus="${k}" aria-label="เพิ่ม ${k}"></button></div>`).join('') +
-      '</div><div class="ws-left"></div></div></div><div id="cap"></div></div>';
+      '</div><div class="ws-left"></div><button id="b-yes">ยืนยัน</button></div></div><div id="cap"></div></div>';
     if (G.open === 'skill') w = '<div class="win">' + Object.entries(G.skills).map(([id, [lv, max, name]]) =>
       `<div class="sk" data-id="${id}"><span class="n">${name}</span> <span class="lv"></span> ${/^gs_/.test(id) ? 'แอคทีฟ' + (G.gun || id === 'gs_ricochet' ? '' : ' ไม่มีผล · ต้องถือปืนพกคู่') : ''}<button class="ghost p1" data-plus="${id}">+1</button></div>`).join('') +
       (G.sel ? `<button data-arm="${G.sel}">ใส่แถบสกิล</button>` : '') + KEYS.map((k, i) => `<span class="slot" data-key="${k}"><img width=5 height=5 src="assets/${G.bar[i] ? 'sk_' + G.bar[i] : 'ui_plus'}.png"></span>`).join('') + '</div>';
@@ -75,7 +75,7 @@ document.addEventListener('click', e => {
   G.clicks++;
   if (b.classList.contains('wkb')) { G.go++; G.auto = G.questAuto = true; if (G.stage === 'idle' && !G.gate) G.stage = 'walk'; if (G.deadly) setTimeout(() => { G.dead = true; G.auto = false; draw(); }, 1500); }
   else if (b.id === 'b-auto') { G.auto = !G.auto; G.questAuto = false; }
-  else if (b.id === 'b-stat') G.open = G.open === 'stat' ? '' : 'stat';
+  else if (b.id === 'b-stat') { if (G.keep) { G.statPoints = G.keep.points; G.stats = G.keep.stats; G.keep = null; } G.open = G.open === 'stat' ? '' : 'stat'; }   // ปิดโดยไม่ยืนยัน = ทิ้งแต้มที่กดไว้
   else if (b.id === 'b-skill') G.open = G.open === 'skill' ? '' : 'skill';
   else if (b.id === 'b-shop' || b.dataset.bad !== undefined) G.bad++;
   else if (b.id === 'b-back') { G.back++; G.dead = false; G.stage = 'idle'; }
@@ -83,7 +83,8 @@ document.addEventListener('click', e => {
     if (G.stage === 'offer') G.stage = 'hunt';
     else if (G.stage === 'turnin') G.stage = 'reward';
     else if (G.stage === 'reward') { G.done++; G.items = 0; G.stage = 'walk'; G.statPoints += 4; G.skillPoints += 1; } }
-  else if (b.classList.contains('pl') && G.statPoints >= G.cost(b.dataset.plus)) { G.statPoints -= G.cost(b.dataset.plus); G.stats[b.dataset.plus]++; }
+  else if (b.classList.contains('pl') && G.statPoints >= G.cost(b.dataset.plus)) { G.keep = G.keep || { points: G.statPoints, stats: { ...G.stats } }; G.statPoints -= G.cost(b.dataset.plus); G.stats[b.dataset.plus]++; }   // ค้างไว้จนกดยืนยัน
+  else if (b.id === 'b-yes') G.keep = null;
   else if (b.dataset.plus && G.skills[b.dataset.plus] && G.skillPoints > 0) { G.skillPoints--; G.skills[b.dataset.plus][0]++; }
   draw();
 }, true);

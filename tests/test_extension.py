@@ -31,7 +31,7 @@ def main():
         shutil.rmtree(src, ignore_errors=True); shutil.copytree(ROOT / "extension", src)
         for name in ("manifest.json", "helper.js"):
             f = src / name
-            f.write_text(f.read_text(encoding="utf-8").replace("2.3.12", version), encoding="utf-8")
+            f.write_text(f.read_text(encoding="utf-8").replace("2.3.13", version), encoding="utf-8")
         tool("release", str(src), str(served), key=key)
     bg = ext / "background.js"
     text = bg.read_text(encoding="utf-8")
@@ -220,7 +220,7 @@ def main():
         game.wait_for_timeout(1500)
         bundle("9.9.7", key="other.pem")
         game.reload(); game.wait_for_function("window.__ncPage", timeout=10000); game.wait_for_timeout(4000)
-        check("rejects patch with wrong signature", game.evaluate("window.__ncHelper.version") == "2.3.12", game.evaluate("window.__ncHelper.version"))
+        check("rejects patch with wrong signature", game.evaluate("window.__ncHelper.version") == "2.3.13", game.evaluate("window.__ncHelper.version"))
         bundle("9.9.8")
         game.reload()
         check("applies signed patch", until("window.__ncHelper && window.__ncHelper.version === '9.9.8'", 15000), "")
@@ -233,7 +233,7 @@ def main():
         game.evaluate("window.__sameTab = true; void window.__ncHelper.start()")
         for name in ("manifest.json", "helper.js"):
             f = ext / name
-            f.write_text(f.read_text(encoding="utf-8").replace("2.3.12", "9.9.9"), encoding="utf-8")
+            f.write_text(f.read_text(encoding="utf-8").replace("2.3.13", "9.9.9"), encoding="utf-8")
         check("self-updates from disk", until("window.__ncHelper.version === '9.9.9'", 100000), str([w.url for w in ctx.service_workers]))
         check("resumes without page refresh", until("window.__sameTab && window.__ncHelper.status().running", 8000), str(game.evaluate("[!!window.__sameTab, window.__ncHelper.version, window.__ncHelper.status().running, localStorage.ncQuestHelper, window.__ncHelper.history.slice(-8)]")))
         check("no forbidden clicks", game.evaluate("G.bad") == 0, str(game.evaluate("G.bad")))

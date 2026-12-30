@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Night Camp Quest Helper
 // @namespace    nightcamp-quest-helper
-// @version      2.3.12
+// @version      2.3.13
 // @description  ช่วยกดบทสนทนา รับ/ส่งเควส เดินเควส และลงแต้ม โดยใช้ AUTO ของเกม
 // @match        https://play.nightcamp.app/*
 // @run-at       document-idle
@@ -110,7 +110,7 @@
       let n = 0, capped = false;
       for (; n < 30 && state.running; n++) {
         const s = read(k), had = left();
-        if (!s.plus || Number.isNaN(s.cost) || (cap && s.total >= cap) || s.base >= target) { capped = true; break; }   // ถึงเป้าหรือชนเพดาน ไปขั้นถัดไป
+        if (!s.plus || s.plus.disabled || Number.isNaN(s.cost) || (cap && s.total >= cap) || s.base >= target) { capped = true; break; }   // ถึงเป้าหรือชนเพดาน ไปขั้นถัดไป
         if (!(had >= s.cost)) break;
         s.plus.click(); await sleep(400);
         if (left() === had) break;
@@ -118,6 +118,9 @@
       if (n) added.push(`${k.toUpperCase()} +${n}`);
       if (!capped) break;        // ขั้นนี้ยังไม่ถึงเป้า เก็บแต้มที่เหลือไว้ให้ขั้นนี้ ไม่ข้ามไปขั้นถัดไป
     }
+    // เกม v0.3.159 ขึ้นไป: แต้มที่กดบวกยังไม่ถูกใช้จนกว่าจะกด "ยืนยัน" ปิดหน้าต่างโดยไม่กดคือทิ้ง
+    const yes = [...(page.closest('.win') || page).querySelectorAll('button')].find(b => text(b) === 'ยืนยัน' && visible(b) && !b.disabled);
+    if (yes) { yes.click(); await sleep(500); }
     if (added.length) log(`ลงสเตตัส ${added.join(' ')}`);
     return true;
   });
@@ -543,7 +546,7 @@
   paint();
 
   window.__ncHelper = {
-    start, stop, config: CONFIG, history, journal, skills, scanSkills, catalog, version: '2.3.12',
+    start, stop, config: CONFIG, history, journal, skills, scanSkills, catalog, version: '2.3.13',
     resume() { if (!state.running && CONFIG.autopilot && saved().on) start(true); },
     screen, status: () => ({ ...state, auto: autoOn(), red: redPotions(), quest: questText(), level: myLevel() }),
     logic: { parseMap, chooseMap, gateLevel },
